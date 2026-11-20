@@ -1,2 +1,6 @@
 pymodbus==3.16.2
 pyserial==3.5
+fastapi==0.165.0
+uvicorn==0.54.0
+# só para os testes (TestClient da API)
+httpx==0.28.1
