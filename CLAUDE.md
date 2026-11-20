@@ -16,6 +16,7 @@ Um supervisório que lê **5 máquinas em sequência** (cada uma depende da ante
 - Histórico em **SQLite**.
 - Dashboard abre em 1 ou N telas (qualquer navegador na rede). Precisa ser bonito: é o que vende o projeto na feira.
 - Fora de escopo: MQTT, Node-RED, MES completo, RAG/LangChain, comando remoto, apontamento de motivo de parada.
+- **Painel das Máquinas** (simulador, porta 8001): faz o papel dos botões físicos de cada máquina (liga/desliga, emergência, falha, cabo, endereço Modbus, cenário). Não é comando remoto pelo supervisório: roda no simulador, separado do SCADA, que continua só lendo. Com hardware real, ele some e os botões são os da máquina.
 
 ## Arquitetura
 
@@ -92,7 +93,7 @@ Confirmar no final ou quando o assunto voltar. Até lá, o código segue o que e
 
 Prontos e testados (ver README): simulador, coletor, API (FastAPI, só leitura) e dashboard web (sinótico ao vivo + histórico, tema escuro/claro, fontes locais). Decisões visuais em `web/DESIGN.md`. `python iniciar.py` sobe tudo.
 
-Possíveis próximos: trocar cenário ao vivo no simulador (mostrar o gargalo migrando na feira), visão "andon" para TV distante, documentação final para a banca.
+Painel das Máquinas pronto (troca de endereço Modbus ao vivo, com conflito simulado; troca de cenário ao vivo). Possíveis próximos: visão "andon" para TV distante, roteiro da demo, documentação final para a banca.
 
 ## Dashboard: como trabalhar nele
 

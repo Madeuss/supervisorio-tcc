@@ -47,6 +47,15 @@ desatualizado** (coletor parado: última leitura há mais de 5 s, faixa amarela 
 gargalo sem dados suficientes (menos de 60 s observados); gargalo não confirmado pelo padrão;
 período do histórico sem dados.
 
+## Painel das Máquinas (simulador, porta 8001)
+
+Outra tela, outro papel: é o painel físico das máquinas, não o supervisório. Por isso a
+identidade muda de propósito, para ninguém confundir "tela que lê" com "tela que comanda":
+**cabeçalho grená** (o supervisório usa azul), fundo cinza-aço, um "gabinete" por máquina com
+lâmpadas (os 6 sinais DI0–DI5), chaves de duas posições e botão de emergência tipo cogumelo
+(vermelho sobre placa amarela, trava até rearmar). Mesmas cores de status e mesmas fontes.
+Arquivos em `simulador/painel_web/`.
+
 ## Movimento
 
 Só transição de cor (200 ms) quando o estado muda. Nada pisca. `prefers-reduced-motion` desliga.

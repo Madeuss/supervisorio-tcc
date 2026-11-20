@@ -18,9 +18,35 @@ python iniciar.py                                  # cenário base, tempo real
 python iniciar.py --cenario melhoria --velocidade 5
 ```
 
-Sobe simulador, coletor e dashboard. Abra **http://localhost:8000**; outras telas da rede abrem
-`http://<ip-deste-computador>:8000` (o endereço aparece no log da API, em `dados/logs/api.log`).
-O terminal fica com o console do simulador (comandos abaixo); `q` encerra tudo.
+Sobe simulador, coletor e supervisório. Duas telas:
+
+| Endereço | Tela | Papel |
+|---|---|---|
+| **http://localhost:8000** | Supervisório | o "SCADA": só lê as máquinas pelo Modbus |
+| **http://localhost:8001** | Painel das Máquinas | os botões de cada máquina (o "chão de fábrica") |
+
+Outras telas da rede abrem `http://<ip-deste-computador>:8000` ou `:8001` (o IP aparece no
+terminal). O terminal fica com o console do simulador (comandos abaixo); `q` encerra tudo.
+
+## Painel das Máquinas
+
+Representa o painel físico ao lado de cada máquina. Cada uma tem:
+
+- **lâmpadas** com os 6 sinais que o CLP manda ao supervisório (DI0 a DI5);
+- **chave geral** liga/desliga;
+- **falha**: escolhe o código (sobrecarga, sensor, atolamento, falta de ar) e provoca; "Reparar" limpa;
+- **cabo RS485**: desconectar faz a máquina parar de responder (o supervisório mostra "sem comunicação");
+- **endereço Modbus** (1 a 247): mude e a máquina passa a responder no endereço novo. O
+  supervisório continua procurando no endereço de fábrica (M3 no 3), então ela aparece sem
+  comunicação lá. Duas máquinas no mesmo endereço = **conflito**: num RS485 as respostas
+  colidem e nenhuma das duas chega. "Padrão" volta ao endereço de fábrica;
+- **botão de emergência**: trava ao ser apertado e só solta com "Rearmar", como o físico.
+
+No topo, o **cenário** pode ser trocado com a linha rodando (Base → Melhoria): em alguns minutos
+o gargalo migra do Processamento para a Inspeção no supervisório.
+
+Os comandos agem no simulador, nunca pelo supervisório: o requisito "nada liga máquina pela
+tela do SCADA" continua valendo. Com hardware real, estes botões seriam os físicos da máquina.
 
 ## Dashboard
 
@@ -60,18 +86,18 @@ Opções úteis do simulador: `--cenario melhoria` (o gargalo migra do Processam
 Inspeção), `--velocidade 10` (tempo 10x mais rápido), `--sem-eventos` (sem emergência, pausa
 ou queda de comunicação aleatórias), `--seed 42` (repetível). Veja `python -m simulador -h`.
 
-Com o simulador aberto, dá para provocar situações pelo teclado (útil na demo):
+Os comandos do painel também existem no console do simulador:
 
 | Comando | Efeito |
 |---|---|
 | `f 3` | falha na máquina 3 (de novo: repara) |
-| `e 3` | emergência liga/desliga |
+| `e 3` | emergência aciona/rearma |
 | `d 3` | desliga/religa |
-| `c 3` | derruba/restabelece a comunicação (o coletor leva timeout) |
+| `c 3` | desconecta/reconecta o cabo (o coletor leva timeout) |
+| `a 3 9` | muda o endereço Modbus da máquina 3 para 9 |
+| `m melhoria` | troca o cenário com a linha rodando |
 | `s` | mostra o estado interno |
 | `q` | sai |
-
-Esses comandos agem no simulador (no "chão de fábrica"), nunca pelo supervisório.
 
 ## Porta de comunicação
 
@@ -104,7 +130,10 @@ aguardando peça.
 |---|---|
 | `mapa.py` | mapa de registradores, nomes das máquinas e parâmetros seriais (compartilhado) |
 | `simulador/modelo.py` | lógica da linha: ciclos, filas, falhas, emergência, refugo |
-| `simulador/__main__.py` | os 5 escravos Modbus RTU e o console de comandos |
+| `simulador/escravos.py` | camada Modbus: escravo por endereço, conflito e cabo desconectado |
+| `simulador/controle.py` | comandos das máquinas (usados pelo console e pelo painel) |
+| `simulador/painel.py`, `painel_web/` | Painel das Máquinas (API + página) |
+| `simulador/__main__.py` | sobe Modbus, painel e console |
 | `coletor/modbus.py` | mestre RTU somente leitura (só FC02/FC04), com reconexão |
 | `coletor/estados.py` | derivação do estado a partir das entradas discretas |
 | `coletor/coleta.py` | uma varredura: lê, deriva o estado, tolera falha isolada, conta peças |
