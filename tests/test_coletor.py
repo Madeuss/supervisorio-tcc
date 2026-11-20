@@ -12,12 +12,13 @@ from coletor.banco import Banco
 from coletor.coleta import Coletor, incremento
 from coletor.estados import Estado
 from coletor.gargalo import Indicadores, calcular_indicadores, detectar_gargalo
-from simulador.__main__ import entradas_discretas, registradores_entrada
+from simulador.escravos import entradas_discretas, quem_responde, registradores_entrada
 from simulador.modelo import DT, SEM_EVENTOS, Linha
 
 
 class LeitorSimulado:
-    """Mesma interface do LeitorModbus, lendo do modelo. Escravo 'sem comunicação' não responde."""
+    """Mesma interface do LeitorModbus, lendo do modelo com as regras do barramento do simulador:
+    responde quem está naquele endereço agora; cabo desconectado ou conflito de endereço não respondem."""
 
     def __init__(self, linha: Linha):
         self.linha = linha
@@ -26,8 +27,7 @@ class LeitorSimulado:
         return True
 
     def _indice(self, escravo):
-        i = escravo - 1
-        return None if self.linha.maquinas[i].sem_comunicacao else i
+        return quem_responde(self.linha, escravo)
 
     def ler_entradas_discretas(self, escravo, endereco, quantidade):
         i = self._indice(escravo)

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Painel das Máquinas · Simulador</title>
+  <link rel="preload" href="/fontes/fira-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="painel.css">
+  <script>{ let t = new URLSearchParams(location.search).get("tema"); try { t ??= localStorage.getItem("painel.tema"); } catch {} if (t === "claro") document.documentElement.dataset.tema = "claro"; }</script>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-simbolo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <h1>PAINEL DAS MÁQUINAS<small>Simulador · chão de fábrica</small></h1>
+    </div>
+    <span class="relogio">Tempo simulado <b id="relogio">—</b> <span id="velocidade"></span></span>
+    <span class="rotulo-topo">Cenário</span>
+    <div class="grupo" role="group" aria-label="Cenário da linha" id="cenarios"></div>
+    <a class="link-sup" id="link-sup" href="#" target="_blank" rel="noopener">Abrir supervisório</a>
+    <button class="botao-tema" type="button" aria-label="Mudar tema"></button>
+  </header>
+  <p class="nota">Estes botões agem <b>direto nas máquinas</b>, como o painel físico ao lado de cada uma.
+    O supervisório só enxerga os 6 sinais das lâmpadas e os contadores, pelo Modbus.</p>
+  <div class="erro" id="erro" role="alert" hidden></div>
+
+  <main>
+    <ol class="gabinetes" id="gabinetes" aria-label="Máquinas da linha, na ordem do fluxo"></ol>
+    <section class="eventos" aria-labelledby="t-eventos">
+      <h2 id="t-eventos">Últimos eventos</h2>
+      <ol id="eventos"><li class="vazio">Nenhum evento ainda.</li></ol>
+    </section>
+  </main>
+
+  <script type="module" src="painel.js"></script>
+</body>
+</html>

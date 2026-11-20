@@ -8,7 +8,7 @@ import unittest
 
 import mapa
 from coletor.estados import Estado, derivar_estado
-from simulador.__main__ import atualizar_registradores, entradas_discretas, registradores_entrada
+from simulador.escravos import atualizar_registradores, entradas_discretas, registradores_entrada
 from simulador.modelo import DT, SEM_EVENTOS, Fase, Linha, _estado_aproximado
 
 
@@ -78,14 +78,14 @@ class TestCamadaModbus(unittest.TestCase):
     def test_escravo_recusa_escrita(self):
         regs = [0] * 5
         for fc, valores in ((5, [True]), (6, [1]), (15, [True]), (16, [1, 2])):
-            r = asyncio.run(atualizar_registradores(self.linha, 0, fc, 0, 0, len(valores), regs, valores))
+            r = asyncio.run(atualizar_registradores(self.linha, 1, fc, 0, 0, len(valores), regs, valores))
             self.assertEqual(r, 1, f"FC{fc:02d} deveria dar exceção 01 (função ilegal)")
         self.assertEqual(regs, [0] * 5)
 
     def test_leitura_preenche_registradores(self):
         self.linha.maquinas[0].contador = 70000
         regs = [0] * 5
-        asyncio.run(atualizar_registradores(self.linha, 0, 4, 0, 0, 4, regs, None))
+        asyncio.run(atualizar_registradores(self.linha, 1, 4, 0, 0, 4, regs, None))
         self.assertEqual((regs[0] << 16) | regs[1], 70000)
 
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import random
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -68,9 +69,10 @@ class Fase(Enum):
 
 @dataclass
 class Maquina:
-    endereco: int
+    endereco: int  # número da máquina na linha (M1..M5); também o endereço Modbus de fábrica
     nome: str
     p: Parametros
+    endereco_modbus: int = 0  # endereço em que responde no barramento (pode ser trocado no painel)
     fase: Fase = Fase.AGUARDANDO
     restante_ciclo: float = 0.0
     peca_refugo: bool = False  # a peça em processo vai sair como refugo?
@@ -123,11 +125,12 @@ class Linha:
     seed: int | None = None
     tempo: float = 0.0  # segundos simulados
     log: list[str] = field(default_factory=list)  # eventos para o console (consumido por fora)
+    recentes: deque = field(default_factory=lambda: deque(maxlen=40))  # (tempo, texto) para o painel
 
     def __post_init__(self) -> None:
         self.rng = random.Random(self.seed)
         params = CENARIOS[self.cenario]
-        self.maquinas = [Maquina(e, NOMES[e], params[e]) for e in ENDERECOS]
+        self.maquinas = [Maquina(e, NOMES[e], params[e], endereco_modbus=e) for e in ENDERECOS]
         # filas[i] = peças esperando na entrada da máquina i (a primeira tem matéria-prima infinita)
         self.filas = [0] * len(self.maquinas)
         self.saida_linha = 0  # peças boas que saíram da última máquina
@@ -154,8 +157,17 @@ class Linha:
     def _sorteio(self, taxa_por_hora: float, dt: float) -> bool:
         return taxa_por_hora > 0 and self.rng.random() < taxa_por_hora * dt / 3600
 
-    def _registrar(self, m: Maquina, texto: str) -> None:
-        self.log.append(f"M{m.endereco} {m.nome}: {texto}")
+    def registrar(self, m: Maquina, texto: str) -> None:
+        linha = f"M{m.endereco} {m.nome}: {texto}"
+        self.log.append(linha)
+        self.recentes.append((self.tempo, linha))
+
+    def trocar_cenario(self, cenario: str) -> None:
+        """Troca os parâmetros das máquinas sem parar a linha (o ciclo em andamento termina no tempo antigo)."""
+        params = CENARIOS[cenario]
+        for m in self.maquinas:
+            m.p = params[m.endereco]
+        self.cenario = cenario
 
     def _eventos(self, m: Maquina, dt: float) -> None:
         ev, r = self.eventos, self.rng
@@ -169,22 +181,22 @@ class Linha:
                 if t == 0:
                     if attr == "falha_t":
                         m.codigo_falha = 0
-                    self._registrar(m, nome)
+                    self.registrar(m, nome)
 
         if m.em_ciclo and r.random() < dt / (m.p.mtbf_min * 60):
             codigo = r.choice([c for c in CODIGOS_FALHA if c])
             duracao = r.uniform(*m.p.reparo_s)
             m.iniciar_falha(duracao, codigo)
-            self._registrar(m, f"FALHA {codigo} ({CODIGOS_FALHA[codigo]}), reparo ~{duracao:.0f} s")
+            self.registrar(m, f"FALHA {codigo} ({CODIGOS_FALHA[codigo]}), reparo ~{duracao:.0f} s")
         if not m.emergencia and self._sorteio(ev.emergencia_h, dt):
             m.emergencia_t = r.uniform(*ev.emergencia_s)
-            self._registrar(m, f"EMERGÊNCIA acionada (~{m.emergencia_t:.0f} s)")
+            self.registrar(m, f"EMERGÊNCIA acionada (~{m.emergencia_t:.0f} s)")
         if m.ligada and self._sorteio(ev.pausa_h, dt):
             m.desligada_t = r.uniform(*ev.pausa_s)
-            self._registrar(m, f"desligada pelo operador (~{m.desligada_t:.0f} s)")
+            self.registrar(m, f"desligada pelo operador (~{m.desligada_t:.0f} s)")
         if not m.sem_comunicacao and self._sorteio(ev.sem_com_h, dt):
             m.sem_com_t = r.uniform(*ev.sem_com_s)
-            self._registrar(m, f"SEM COMUNICAÇÃO (~{m.sem_com_t:.0f} s)")
+            self.registrar(m, f"SEM COMUNICAÇÃO (~{m.sem_com_t:.0f} s)")
 
     def _produzir_e_entregar(self, i: int, dt: float) -> None:
         m = self.maquinas[i]

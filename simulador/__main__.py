@@ -1,13 +1,17 @@
-"""Simulador da linha: 5 escravos Modbus RTU (endereços 1–5) no mesmo barramento.
+"""Simulador da linha: 5 máquinas como escravos Modbus RTU no mesmo barramento,
+mais o Painel das Máquinas (web) com os botões de cada uma.
 
     python -m simulador                          # RTU sobre TCP local (socket://127.0.0.1:5020)
     python -m simulador --porta COM10            # porta serial (com0com ou adaptador RS485)
     python -m simulador --cenario melhoria --velocidade 10
 
-Comandos no console (para a demo; agem no simulador, nunca passam pelo supervisório):
-    f N   falha na máquina N (de novo: repara)      e N   emergência liga/desliga
-    d N   desliga/religa a máquina N                c N   derruba/restabelece a comunicação
-    s     mostra o estado atual                      q     sai
+Painel das Máquinas: http://localhost:8001 (--porta-painel, --sem-painel).
+
+Comandos no console (os mesmos do painel; agem nas máquinas, nunca pelo supervisório):
+    f N   falha na máquina N (de novo: repara)      e N   emergência aciona/rearma
+    d N   desliga/religa a máquina N                c N   desconecta/reconecta o cabo
+    a N E muda o endereço Modbus da máquina N para E
+    m X   troca o cenário (base, melhoria)          s     mostra o estado    q  sai
 """
 
 from __future__ import annotations
@@ -15,83 +19,22 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
-import math
 import socket
 import sys
 import time
 from functools import partial
 
+import uvicorn
 from pymodbus import FramerType
-from pymodbus.constants import ExcCodes
 from pymodbus.server import ModbusSerialServer
-from pymodbus.simulator import DataType, SimData, SimDevice
 
 import mapa
-from simulador.modelo import CENARIOS, DT, SEM_EVENTOS, Eventos, Linha, Maquina
+from simulador import controle
+from simulador.escravos import criar_escravos, filtro_barramento, quem_responde
+from simulador.modelo import CENARIOS, DT, SEM_EVENTOS, Eventos, Linha
+from simulador.painel import criar_painel
 
-FC_ENTRADAS_DISCRETAS = 2
-FC_REGISTRADORES_ENTRADA = 4
-
-
-def entradas_discretas(linha: Linha, i: int) -> list[bool]:
-    m = linha.maquinas[i]
-    bits = [False] * mapa.N_ENTRADAS_DISCRETAS
-    bits[mapa.DI_LIGADA] = m.ligada
-    bits[mapa.DI_EMERGENCIA] = m.emergencia
-    bits[mapa.DI_FALHA] = m.falha
-    bits[mapa.DI_EM_CICLO] = m.em_ciclo
-    bits[mapa.DI_PECA_ENTRADA] = linha.peca_na_entrada(i)
-    bits[mapa.DI_SAIDA_OCUPADA] = linha.saida_ocupada(i)
-    return bits
-
-
-def registradores_entrada(m: Maquina) -> list[int]:
-    regs = [0] * mapa.N_REGISTRADORES_ENTRADA
-    regs[mapa.IR_CONTADOR_ALTO] = m.contador >> 16
-    regs[mapa.IR_CONTADOR_BAIXO] = m.contador & 0xFFFF
-    regs[mapa.IR_REFUGO] = m.refugo
-    regs[mapa.IR_CODIGO_FALHA] = m.codigo_falha
-    return regs
-
-
-async def atualizar_registradores(linha: Linha, i: int, func_code: int, _inicio: int,
-                                  _endereco: int, _quantidade: int, registradores: list[int],
-                                  valores_escrita) -> ExcCodes | None:
-    """Chamado pelo pymodbus a cada requisição: copia o estado do modelo para a memória do escravo."""
-    if valores_escrita is not None:
-        return ExcCodes.ILLEGAL_FUNCTION  # a máquina é só leitura para o supervisório
-    if func_code == FC_ENTRADAS_DISCRETAS:
-        registradores[0] = sum(1 << b for b, v in enumerate(entradas_discretas(linha, i)) if v)
-    elif func_code == FC_REGISTRADORES_ENTRADA:
-        registradores[:mapa.N_REGISTRADORES_ENTRADA] = registradores_entrada(linha.maquinas[i])
-    return None
-
-
-def criar_escravo(linha: Linha, i: int, endereco: int | None = None) -> SimDevice:
-    return SimDevice(
-        id=linha.maquinas[i].endereco if endereco is None else endereco,
-        simdata=(
-            [SimData(0, values=[False], datatype=DataType.BITS)],  # bobinas: não usadas
-            [SimData(0, values=[False] * mapa.N_ENTRADAS_DISCRETAS, datatype=DataType.BITS)],
-            [SimData(0, values=0, datatype=DataType.REGISTERS)],  # holding: não usados
-            [SimData(0, values=[0] * mapa.N_REGISTRADORES_ENTRADA, datatype=DataType.REGISTERS)],
-        ),
-        action=partial(atualizar_registradores, linha, i),
-    )
-
-
-def filtro_sem_comunicacao(linha: Linha, enviando: bool, quadro: bytes) -> bytes:
-    """Descarta respostas que um barramento real não teria: o mestre leva timeout, como no cabo.
-
-    - escravo marcado como 'sem comunicação';
-    - endereço que não existe na linha (o pymodbus responderia com exceção 04).
-    """
-    if enviando and quadro:
-        endereco = quadro[0]  # 1º byte do quadro RTU = endereço do escravo
-        m = next((m for m in linha.maquinas if m.endereco == endereco), None)
-        if m is None or m.sem_comunicacao:
-            return b""
-    return quadro
+USO = "uso: f|e|d|c N, a N ENDERECO, m CENARIO, s, q   (N = número da máquina, 1 a 5)"
 
 
 def porta_tcp_ocupada(porta: str) -> bool:
@@ -104,6 +47,15 @@ def porta_tcp_ocupada(porta: str) -> bool:
             return True
     except OSError:
         return False
+
+
+def ip_na_rede() -> str:
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("10.255.255.255", 1))  # não envia nada; só escolhe a interface de saída
+            return s.getsockname()[0]
+        except OSError:
+            return "127.0.0.1"
 
 
 def agora(linha: Linha) -> str:
@@ -119,12 +71,13 @@ def imprimir_log(linha: Linha) -> None:
 
 def imprimir_status(linha: Linha) -> None:
     print(f"[{agora(linha)}] cenário {linha.cenario} | peças boas na saída: {linha.saida_linha}")
-    print(f"  {'Máquina':<17}{'fase':<12}{'lig':>4}{'emg':>4}{'flh':>4}{'com':>4}"
+    print(f"  {'Máquina':<17}{'end':>4}{'fase':>12}{'lig':>5}{'emg':>4}{'flh':>4}{'com':>4}"
           f"{'fila':>6}{'peças':>8}{'refugo':>7}")
     for i, m in enumerate(linha.maquinas):
         fila = "-" if i == 0 else str(linha.filas[i])
-        print(f"  M{m.endereco} {m.nome:<14}{m.fase.value:<12}{int(m.ligada):>4}{int(m.emergencia):>4}"
-              f"{int(m.falha):>4}{int(not m.sem_comunicacao):>4}{fila:>6}{m.contador:>8}{m.refugo:>7}")
+        responde = quem_responde(linha, m.endereco_modbus) == i
+        print(f"  M{m.endereco} {m.nome:<14}{m.endereco_modbus:>4}{m.fase.value:>12}{int(m.ligada):>5}"
+              f"{int(m.emergencia):>4}{int(m.falha):>4}{int(responde):>4}{fila:>6}{m.contador:>8}{m.refugo:>7}")
 
 
 def comando(linha: Linha, texto: str) -> bool:
@@ -132,35 +85,34 @@ def comando(linha: Linha, texto: str) -> bool:
     partes = texto.strip().lower().split()
     if not partes:
         return True
-    cmd = partes[0]
-    if cmd == "q":
-        return False
-    if cmd == "s":
-        imprimir_status(linha)
-        return True
+    cmd, args = partes[0], partes[1:]
     try:
-        m = next(m for m in linha.maquinas if m.endereco == int(partes[1]))
-    except (IndexError, ValueError, StopIteration):
-        print("uso: f|e|d|c N (N = 1 a 5), s, q")
-        return True
-    if cmd == "f":
-        if m.falha:
-            m.limpar_falha()
-            linha._registrar(m, "falha reparada (manual)")
+        if cmd == "q":
+            return False
+        if cmd == "s":
+            imprimir_status(linha)
+        elif cmd == "m" and args:
+            controle.cenario(linha, args[0])
+        elif cmd in "fedca" and args:
+            m = controle.maquina(linha, int(args[0]))
+            if cmd == "f":
+                controle.reparar(linha, m) if m.falha else controle.falha(linha, m, 3)
+            elif cmd == "e":
+                controle.emergencia(linha, m, not m.emergencia)
+            elif cmd == "d":
+                controle.ligar(linha, m, not m.ligada)
+            elif cmd == "c":
+                controle.cabo(linha, m, m.sem_comunicacao)
+            elif cmd == "a" and len(args) == 2:
+                controle.endereco(linha, m, int(args[1]))
+            else:
+                print(USO)
         else:
-            m.iniciar_falha(math.inf, 3)
-            linha._registrar(m, "FALHA 3 (manual) — 'f' de novo para reparar")
-    elif cmd == "e":
-        m.emergencia_t = 0.0 if m.emergencia else math.inf
-        linha._registrar(m, "EMERGÊNCIA acionada (manual)" if m.emergencia else "emergência liberada (manual)")
-    elif cmd == "d":
-        m.desligada_t = 0.0 if not m.ligada else math.inf
-        linha._registrar(m, "religada (manual)" if m.ligada else "desligada (manual)")
-    elif cmd == "c":
-        m.sem_com_t = 0.0 if m.sem_comunicacao else math.inf
-        linha._registrar(m, "SEM COMUNICAÇÃO (manual)" if m.sem_comunicacao else "comunicação restabelecida (manual)")
-    else:
-        print("uso: f|e|d|c N (N = 1 a 5), s, q")
+            print(USO)
+    except controle.ErroComando as erro:
+        print(erro)
+    except ValueError:
+        print(USO)
     imprimir_log(linha)
     return True
 
@@ -192,34 +144,53 @@ async def ler_console(linha: Linha) -> None:
             return
 
 
+def porta_livre(porta: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind(("0.0.0.0", porta))
+            return True
+        except OSError:
+            return False
+
+
 async def principal(a: argparse.Namespace) -> None:
     eventos = SEM_EVENTOS if a.sem_eventos else Eventos()
     linha = Linha(a.cenario, capacidade_fila=a.fila, eventos=eventos, seed=a.seed)
-    escravos = [criar_escravo(linha, i) for i in range(len(linha.maquinas))]
-    # id 0 = "qualquer outro endereço" no pymodbus; sem ele, um endereço inexistente gera erro
-    # interno. A resposta dele é descartada pelo filtro, então o mestre só vê timeout.
-    escravos.append(criar_escravo(linha, 0, endereco=0))
     servidor = ModbusSerialServer(
-        escravos,
+        criar_escravos(linha),
         framer=FramerType.RTU,
         port=a.porta,
         baudrate=a.baud,
         parity=mapa.PARIDADE,
         bytesize=mapa.BITS_DADOS,
         stopbits=mapa.BITS_PARADA,
-        trace_packet=partial(filtro_sem_comunicacao, linha),
+        trace_packet=partial(filtro_barramento, linha),
     )
-    print(f"Simulador: 5 escravos RTU (end. {mapa.ENDERECOS[0]}–{mapa.ENDERECOS[-1]}) em {a.porta}, "
+    print(f"Simulador: 5 máquinas (end. Modbus {mapa.ENDERECOS[0]}–{mapa.ENDERECOS[-1]}) em {a.porta}, "
           f"{a.baud} 8{mapa.PARIDADE}{mapa.BITS_PARADA}, cenário '{a.cenario}', velocidade {a.velocidade:g}x")
-    print("Comandos: f|e|d|c N (falha, emergência, desliga, comunicação), s (status), q (sair)\n", flush=True)
 
     tarefas = [asyncio.create_task(servidor.serve_forever()),
                asyncio.create_task(rodar_linha(linha, a.velocidade, a.status))]
+    painel = None
+    if not a.sem_painel:
+        if porta_livre(a.porta_painel):
+            info = {"porta_modbus": a.porta, "velocidade": a.velocidade, "porta_supervisorio": a.porta_supervisorio}
+            painel = uvicorn.Server(uvicorn.Config(criar_painel(linha, info), host="0.0.0.0",
+                                                   port=a.porta_painel, log_level="warning"))
+            tarefas.append(asyncio.create_task(painel.serve()))
+            print(f"Painel das Máquinas: http://localhost:{a.porta_painel}  "
+                  f"(outras telas: http://{ip_na_rede()}:{a.porta_painel})")
+        else:
+            print(f"AVISO: porta {a.porta_painel} ocupada; seguindo sem o Painel das Máquinas.")
     if not a.sem_console:
+        print("Comandos: f|e|d|c N (falha, emergência, desliga, cabo), a N END, m CENARIO, s, q")
         tarefas.append(asyncio.create_task(ler_console(linha)))
+    print(flush=True)
     try:
         await asyncio.wait(tarefas, return_when=asyncio.FIRST_COMPLETED)
     finally:
+        if painel:
+            painel.should_exit = True
         await servidor.shutdown()
         for t in tarefas:
             t.cancel()
@@ -228,7 +199,7 @@ async def principal(a: argparse.Namespace) -> None:
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="Simulador Modbus RTU das 5 máquinas da linha.")
+    ap = argparse.ArgumentParser(description="Simulador Modbus RTU das 5 máquinas, com o Painel das Máquinas.")
     ap.add_argument("--porta", default=mapa.PORTA_PADRAO, help="COMx, /dev/tty... ou socket://host:porta")
     ap.add_argument("--baud", type=int, default=mapa.BAUDRATE)
     ap.add_argument("--cenario", choices=CENARIOS, default="base")
@@ -238,6 +209,9 @@ def main() -> None:
     ap.add_argument("--sem-eventos", action="store_true", help="sem emergência/pausa/queda de comunicação aleatórias")
     ap.add_argument("--status", type=float, default=60, help="imprime o status a cada N s simulados (0 = nunca)")
     ap.add_argument("--sem-console", action="store_true", help="não lê comandos do teclado")
+    ap.add_argument("--porta-painel", type=int, default=8001, help="porta HTTP do Painel das Máquinas")
+    ap.add_argument("--sem-painel", action="store_true", help="não abre o Painel das Máquinas")
+    ap.add_argument("--porta-supervisorio", type=int, default=8000, help="só para o link no painel")
     ap.add_argument("-v", "--verbose", action="store_true", help="log do pymodbus")
     a = ap.parse_args()
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.WARNING)

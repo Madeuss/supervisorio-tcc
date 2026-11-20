@@ -3,8 +3,9 @@
     python iniciar.py                              # cenário base, tempo real
     python iniciar.py --cenario melhoria --velocidade 5
 
-O simulador fica neste terminal (comandos f/e/d/c N para provocar situações; q sai e
-encerra tudo). Coletor e dashboard rodam em segundo plano, com log em dados/logs/.
+Supervisório em http://localhost:8000 e Painel das Máquinas em http://localhost:8001.
+O simulador fica neste terminal (os mesmos comandos do painel: f/e/d/c N, a N END; q sai
+e encerra tudo). Coletor e supervisório rodam em segundo plano, com log em dados/logs/.
 """
 
 import argparse
@@ -22,7 +23,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Sobe simulador, coletor e dashboard.")
     ap.add_argument("--cenario", default="base")
     ap.add_argument("--velocidade", default="1")
-    ap.add_argument("--porta-web", default="8000")
+    ap.add_argument("--porta-web", default="8000", help="supervisório")
+    ap.add_argument("--porta-painel", default="8001", help="Painel das Máquinas")
     ap.add_argument("--banco", default="dados/supervisorio.db")
     a = ap.parse_args()
 
@@ -32,7 +34,9 @@ def main() -> None:
     try:
         print("Iniciando simulador, coletor e dashboard...\n", flush=True)
         simulador = subprocess.Popen([py, "-m", "simulador", "--cenario", a.cenario,
-                                      "--velocidade", a.velocidade, "--status", "0"], cwd=RAIZ)
+                                      "--velocidade", a.velocidade, "--status", "0",
+                                      "--porta-painel", a.porta_painel,
+                                      "--porta-supervisorio", a.porta_web], cwd=RAIZ)
         time.sleep(1.5)  # o coletor espera a porta, mas assim o log começa limpo
         for nome, args in (("coletor", ["-m", "coletor", "--banco", a.banco, "--resumo", "0"]),
                            ("api", ["-m", "api", "--banco", a.banco, "--porta", a.porta_web])):
@@ -41,7 +45,7 @@ def main() -> None:
             # partida do processo filho até a próxima linha digitada.
             fundo.append(subprocess.Popen([py, *args], cwd=RAIZ, stdin=subprocess.DEVNULL,
                                           stdout=log, stderr=subprocess.STDOUT))
-        print(f"Dashboard: http://localhost:{a.porta_web}   (logs em {LOGS.relative_to(RAIZ)})\n", flush=True)
+        print(f"Supervisório: http://localhost:{a.porta_web}   (logs em {LOGS.relative_to(RAIZ)})\n", flush=True)
         simulador.wait()
     except KeyboardInterrupt:
         pass
