@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Linha ao vivo · Supervisório</title>
+  <link rel="preload" href="fontes/fira-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fontes/fira-code-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <script>{ let t = new URLSearchParams(location.search).get("tema"); try { t ??= localStorage.getItem("supervisorio.tema"); } catch {} if (t === "claro") document.documentElement.dataset.tema = "claro"; }</script>
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/">
+      <span class="marca-simbolo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="marca-nome">SUPERVISÓRIO<small>Linha 1 · 5 máquinas</small></span>
+    </a>
+    <nav class="abas" aria-label="Páginas">
+      <a href="/" aria-current="page">Linha ao vivo</a>
+      <a href="/historico">Histórico</a>
+    </nav>
+    <div class="vivo" role="status" aria-live="polite">
+      <span class="ponto" aria-hidden="true"></span><span class="vivo-texto">Conectando…</span><span class="num"></span>
+    </div>
+    <button class="botao-tema" type="button" aria-label="Mudar tema"></button>
+  </header>
+
+  <div class="aviso" id="aviso" role="alert" hidden></div>
+
+  <main id="conteudo">
+    <section class="painel" aria-labelledby="titulo-linha">
+      <div class="sinotico-cabecalho">
+        <h1 id="titulo-linha">Linha de produção</h1>
+        <span class="sub">fluxo da peça da esquerda para a direita</span>
+      </div>
+      <ol class="sinotico" id="sinotico" aria-label="Máquinas da linha, na ordem do fluxo"></ol>
+    </section>
+
+    <dl class="indicadores" id="indicadores" aria-label="Indicadores da janela"></dl>
+
+    <div class="grade-2">
+      <section class="painel" aria-labelledby="titulo-tempo">
+        <div class="painel-titulo">
+          <h2 id="titulo-tempo">Estados ao longo do tempo</h2>
+          <span class="sub" id="sub-tempo"></span>
+          <div class="acoes segmentado" role="group" aria-label="Janela de tempo" id="janelas">
+            <button type="button" data-janela="300">5 min</button>
+            <button type="button" data-janela="900">15 min</button>
+            <button type="button" data-janela="3600">1 h</button>
+          </div>
+        </div>
+        <div id="linha-do-tempo"><p class="tempo-vazio">Carregando…</p></div>
+      </section>
+
+      <section class="painel" aria-labelledby="titulo-gargalo">
+        <div class="painel-titulo">
+          <h2 id="titulo-gargalo">Gargalo</h2>
+          <span class="sub" id="sub-gargalo"></span>
+        </div>
+        <div id="gargalo"><p class="gargalo-ativo">Carregando…</p></div>
+      </section>
+    </div>
+  </main>
+
+  <script type="module" src="js/linha.js"></script>
+</body>
+</html>

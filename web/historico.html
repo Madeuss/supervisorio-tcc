@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="escuro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Histórico · Supervisório</title>
+  <link rel="preload" href="fontes/fira-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/app.css">
+  <script>{ let t = new URLSearchParams(location.search).get("tema"); try { t ??= localStorage.getItem("supervisorio.tema"); } catch {} if (t === "claro") document.documentElement.dataset.tema = "claro"; }</script>
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="/">
+      <span class="marca-simbolo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="marca-nome">SUPERVISÓRIO<small>Linha 1 · 5 máquinas</small></span>
+    </a>
+    <nav class="abas" aria-label="Páginas">
+      <a href="/">Linha ao vivo</a>
+      <a href="/historico" aria-current="page">Histórico</a>
+    </nav>
+    <div class="vivo" role="status" aria-live="polite">
+      <span class="ponto" aria-hidden="true"></span><span class="vivo-texto">Conectando…</span><span class="num"></span>
+    </div>
+    <button class="botao-tema" type="button" aria-label="Mudar tema"></button>
+  </header>
+
+  <div class="aviso" id="aviso" role="alert" hidden></div>
+
+  <main>
+    <section class="painel" aria-labelledby="titulo-periodo">
+      <div class="painel-titulo"><h2 id="titulo-periodo">Período</h2><span class="sub" id="sub-periodo"></span></div>
+      <form class="filtro" id="filtro" novalidate>
+        <div class="segmentado" role="group" aria-label="Períodos prontos" id="atalhos">
+          <button type="button" data-atalho="1h">Última hora</button>
+          <button type="button" data-atalho="8h">Últimas 8 h</button>
+          <button type="button" data-atalho="24h">Últimas 24 h</button>
+          <button type="button" data-atalho="hoje">Hoje</button>
+        </div>
+        <label class="campo">Início<input type="datetime-local" id="inicio" step="60" required></label>
+        <label class="campo">Fim<input type="datetime-local" id="fim" step="60" required></label>
+        <button class="botao" type="submit">Mostrar</button>
+        <p class="erro-campo" id="erro-filtro" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="resultado">
+      <p class="vazio">Carregando…</p>
+    </div>
+  </main>
+
+  <script type="module" src="js/historico.js"></script>
+</body>
+</html>
