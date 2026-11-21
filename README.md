@@ -15,8 +15,14 @@ Como os "scripts" de um `package.json`. No terminal do VS Code (PowerShell), na 
 | `.\tcc real` | sobe tudo em tempo real (ensaios com peças/h) |
 | `.\tcc testes` | roda os testes automáticos |
 
-Opções extras vão direto para o `iniciar.py`: `.\tcc demo --cenario melhoria`. No Prompt de Comando
-(cmd), sem o `.\`. Sem argumento, `.\tcc` lista os comandos.
+Opções extras vão direto para o `iniciar.py`: `.\tcc demo --cenario melhoria`. Sem argumento,
+`.\tcc` lista os comandos. Em outros terminais:
+
+| Terminal | Como chamar |
+|---|---|
+| PowerShell (padrão do VS Code) | `.\tcc demo` |
+| Prompt de Comando (cmd) | `tcc demo` |
+| Git Bash | `./tcc.cmd demo` (o `\` no Bash é escape). Para digitar só `tcc demo`: `echo "alias tcc='./tcc.cmd'" >> ~/.bashrc` |
 
 ## Preparar o ambiente (sem o atalho)
 

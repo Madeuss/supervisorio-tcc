@@ -1,6 +1,6 @@
 @echo off
 rem Atalhos do projeto, como os "scripts" do package.json. No terminal, na pasta do projeto:
-rem   .\tcc demo            (PowerShell)    ou    tcc demo    (Prompt de Comando)
+rem   .\tcc demo (PowerShell)    tcc demo (Prompt de Comando)    ./tcc.cmd demo (Git Bash)
 setlocal
 cd /d "%~dp0"
 set "PY=.venv\Scripts\python.exe"
@@ -63,7 +63,7 @@ if not exist "%PY%" (
 exit /b %errorlevel%
 
 :ajuda
-echo Uso:  .\tcc COMANDO   (no Prompt de Comando, sem o .\)
+echo Uso:  .\tcc COMANDO  (PowerShell)    tcc COMANDO  (cmd)    ./tcc.cmd COMANDO  (Git Bash)
 echo.
 echo   instalar        cria o .venv e instala as dependencias (uma vez por computador)
 echo   demo            sobe tudo, 5x mais rapido; painel so neste computador
