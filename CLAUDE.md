@@ -16,7 +16,7 @@ Um supervisório que lê **5 máquinas em sequência** (cada uma depende da ante
 - Histórico em **SQLite**.
 - Dashboard abre em 1 ou N telas (qualquer navegador na rede). Precisa ser bonito: é o que vende o projeto na feira.
 - Fora de escopo: MQTT, Node-RED, MES completo, RAG/LangChain, comando remoto, apontamento de motivo de parada.
-- **Painel das Máquinas** (simulador, porta 8001): faz o papel dos botões físicos de cada máquina (liga/desliga, emergência, falha, cabo, endereço Modbus, cenário). Não é comando remoto pelo supervisório: roda no simulador, separado do SCADA, que continua só lendo. Com hardware real, ele some e os botões são os da máquina.
+- **Painel das Máquinas** (simulador, porta 8001): faz o papel dos botões físicos de cada máquina (liga/desliga, emergência, falha, cabo, endereço Modbus, cenário). Não é comando remoto pelo supervisório: roda no simulador, separado do SCADA, que continua só lendo. Com hardware real, ele some e os botões são os da máquina. Sem `--pin` ele só escuta em 127.0.0.1; com `--pin` abre na rede (tablet na feira) e todo comando exige o PIN (5 erros = 30 s de bloqueio por aparelho).
 
 ## Arquitetura
 

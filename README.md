@@ -25,8 +25,8 @@ Sobe simulador, coletor e supervisório. Duas telas:
 | **http://localhost:8000** | Supervisório | o "SCADA": só lê as máquinas pelo Modbus |
 | **http://localhost:8001** | Painel das Máquinas | os botões de cada máquina (o "chão de fábrica") |
 
-Outras telas da rede abrem `http://<ip-deste-computador>:8000` ou `:8001` (o IP aparece no
-terminal). O terminal fica com o console do simulador (comandos abaixo); `q` encerra tudo.
+Outras telas da rede abrem `http://<ip-deste-computador>:8000` (o IP aparece no terminal); o
+painel só abre em outro aparelho com `--pin` (veja abaixo). O terminal fica com o console do simulador (comandos abaixo); `q` encerra tudo.
 
 ## Painel das Máquinas
 
@@ -47,6 +47,18 @@ o gargalo migra do Processamento para a Inspeção no supervisório.
 
 Os comandos agem no simulador, nunca pelo supervisório: o requisito "nada liga máquina pela
 tela do SCADA" continua valendo. Com hardware real, estes botões seriam os físicos da máquina.
+
+**Quem pode apertar os botões:**
+
+| Como iniciar | Onde o painel abre | Comandos |
+|---|---|---|
+| `python iniciar.py` | só neste computador (`localhost:8001`) | livres |
+| `python iniciar.py --pin 4821` | qualquer aparelho da rede (tablet do grupo) | pedem o PIN (4 a 8 dígitos) |
+
+Com PIN, quem abre o painel sem saber o PIN vê tudo, mas os botões não funcionam. O tablet digita
+o PIN uma vez e ele fica lembrado; "Botões liberados", no topo, bloqueia de novo. Depois de 5 PINs
+errados seguidos, o aparelho fica 30 s sem poder tentar. O supervisório (`:8000`) abre sempre na
+rede e não tem nenhum comando.
 
 ## Dashboard
 
