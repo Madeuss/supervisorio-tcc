@@ -2,8 +2,10 @@
 
     python iniciar.py                              # cenário base, tempo real
     python iniciar.py --cenario melhoria --velocidade 5
+    python iniciar.py --pin 4821                   # feira: Painel liberado no tablet, com PIN
 
-Supervisório em http://localhost:8000 e Painel das Máquinas em http://localhost:8001.
+Supervisório em http://localhost:8000 e Painel das Máquinas em http://localhost:8001 (sem --pin,
+o painel só abre neste computador).
 O simulador fica neste terminal (os mesmos comandos do painel: f/e/d/c N, a N END; q sai
 e encerra tudo). Coletor e supervisório rodam em segundo plano, com log em dados/logs/.
 """
@@ -26,6 +28,8 @@ def main() -> None:
     ap.add_argument("--porta-web", default="8000", help="supervisório")
     ap.add_argument("--porta-painel", default="8001", help="Painel das Máquinas")
     ap.add_argument("--banco", default="dados/supervisorio.db")
+    ap.add_argument("--pin", help="libera o Painel das Máquinas na rede (tablet) com este PIN; "
+                                  "sem ele, o painel só abre neste computador")
     a = ap.parse_args()
 
     LOGS.mkdir(parents=True, exist_ok=True)
@@ -36,7 +40,8 @@ def main() -> None:
         simulador = subprocess.Popen([py, "-m", "simulador", "--cenario", a.cenario,
                                       "--velocidade", a.velocidade, "--status", "0",
                                       "--porta-painel", a.porta_painel,
-                                      "--porta-supervisorio", a.porta_web], cwd=RAIZ)
+                                      "--porta-supervisorio", a.porta_web,
+                                      *(["--pin", a.pin] if a.pin else [])], cwd=RAIZ)
         time.sleep(1.5)  # o coletor espera a porta, mas assim o log começa limpo
         for nome, args in (("coletor", ["-m", "coletor", "--banco", a.banco, "--resumo", "0"]),
                            ("api", ["-m", "api", "--banco", a.banco, "--porta", a.porta_web])):

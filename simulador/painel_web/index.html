@@ -18,6 +18,7 @@
     <span class="rotulo-topo">Cenário</span>
     <div class="grupo" role="group" aria-label="Cenário da linha" id="cenarios"></div>
     <a class="link-sup" id="link-sup" href="#" target="_blank" rel="noopener">Abrir supervisório</a>
+    <button class="botao-pin" id="botao-pin" type="button" hidden></button>
     <button class="botao-tema" type="button" aria-label="Mudar tema"></button>
   </header>
   <p class="nota">Estes botões agem <b>direto nas máquinas</b>, como o painel físico ao lado de cada uma.
@@ -31,6 +32,22 @@
       <ol id="eventos"><li class="vazio">Nenhum evento ainda.</li></ol>
     </section>
   </main>
+
+  <dialog class="dialogo-pin" id="dialogo-pin" aria-labelledby="t-pin">
+    <form id="form-pin" novalidate>
+      <h2 id="t-pin">PIN do painel</h2>
+      <p>Este painel comanda as máquinas. Digite o PIN que o grupo definiu ao iniciar o simulador.
+        Sem ele, dá para ver tudo, mas os botões não funcionam.</p>
+      <label for="campo-pin">PIN</label>
+      <input id="campo-pin" name="pin" type="password" inputmode="numeric" autocomplete="off"
+             maxlength="8" aria-describedby="erro-pin">
+      <p class="erro-pin" id="erro-pin" role="alert"></p>
+      <div class="acoes">
+        <button class="botao" type="button" id="pin-olhar">Só olhar</button>
+        <button class="botao primario" type="submit">Liberar botões</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="painel.js"></script>
 </body>

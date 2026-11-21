@@ -86,7 +86,24 @@ svg.icone { width: 1.2em; height: 1.2em; flex: none; fill: none; stroke: current
 .topo .grupo button[aria-pressed="true"] { background: #fff; color: var(--marca-grena); }
 .rotulo-topo { font-size: 13px; opacity: .85; margin-right: -14px; }
 .link-sup { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--raio); color: #fff; text-decoration: none; border: 1px solid rgba(255,255,255,.35); font-weight: 500; }
-.link-sup:hover, .botao-tema:hover { background: rgba(255,255,255,.1); }
+.link-sup:hover, .botao-tema:hover, .botao-pin:hover { background: rgba(255,255,255,.1); }
+.botao-pin { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: var(--raio); background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; cursor: pointer; font-weight: 500; }
+.botao-pin[data-liberado="false"] { background: #fff; color: var(--marca-grena); border-color: #fff; font-weight: 600; }
+.botao-pin[data-liberado="false"]:hover { background: #F3E6E8; }
+
+/* PIN: só quando o painel foi aberto para a rede (simulador com --pin) */
+.dialogo-pin { width: min(420px, calc(100vw - 32px)); padding: 0; border: 1px solid var(--borda); border-radius: 10px; background: var(--gabinete); color: var(--texto); box-shadow: 0 24px 64px rgba(0,0,0,.45); }
+.dialogo-pin::backdrop { background: rgba(10,12,15,.6); }
+.dialogo-pin form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 20px; border-top: 4px solid var(--marca-grena); }
+.dialogo-pin h2 { font-size: 18px; font-weight: 600; }
+.dialogo-pin p { font-size: 14px; color: var(--texto-2); }
+.dialogo-pin label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--texto-2); font-weight: 500; margin-top: 4px; }
+.dialogo-pin input { width: 100%; min-width: 0; min-height: 48px; padding: 0 12px; border-radius: var(--raio); border: 1px solid var(--borda); background: var(--botao); font-family: var(--fonte-num); font-size: 22px; letter-spacing: .3em; text-align: center; }
+.dialogo-pin input[aria-invalid="true"] { border-color: var(--vermelho); }
+.dialogo-pin .erro-pin { min-height: 20px; color: var(--vermelho-texto); font-weight: 500; }
+.dialogo-pin .acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.botao.primario { background: var(--marca-grena); border-color: var(--marca-grena); color: #fff; }
+.botao.primario:hover { background: color-mix(in srgb, var(--marca-grena) 85%, #fff); }
 .botao-tema { display: grid; place-items: center; width: 42px; height: 42px; border-radius: var(--raio); background: transparent; border: 1px solid rgba(255,255,255,.35); color: #fff; cursor: pointer; }
 
 .nota { padding: 10px 24px; font-size: 14px; color: var(--texto-2); border-bottom: 1px solid var(--borda); }

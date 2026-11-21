@@ -5,7 +5,8 @@ mais o Painel das Máquinas (web) com os botões de cada uma.
     python -m simulador --porta COM10            # porta serial (com0com ou adaptador RS485)
     python -m simulador --cenario melhoria --velocidade 10
 
-Painel das Máquinas: http://localhost:8001 (--porta-painel, --sem-painel).
+Painel das Máquinas: http://localhost:8001 (--porta-painel, --sem-painel). Sem --pin, só abre neste
+computador; com --pin 4821, abre na rede (tablet) e os comandos pedem o PIN.
 
 Comandos no console (os mesmos do painel; agem nas máquinas, nunca pelo supervisório):
     f N   falha na máquina N (de novo: repara)      e N   emergência aciona/rearma
@@ -32,7 +33,7 @@ import mapa
 from simulador import controle
 from simulador.escravos import criar_escravos, filtro_barramento, quem_responde
 from simulador.modelo import CENARIOS, DT, SEM_EVENTOS, Eventos, Linha
-from simulador.painel import criar_painel
+from simulador.painel import criar_painel, pin_valido
 
 USO = "uso: f|e|d|c N, a N ENDERECO, m CENARIO, s, q   (N = número da máquina, 1 a 5)"
 
@@ -175,11 +176,17 @@ async def principal(a: argparse.Namespace) -> None:
     if not a.sem_painel:
         if porta_livre(a.porta_painel):
             info = {"porta_modbus": a.porta, "velocidade": a.velocidade, "porta_supervisorio": a.porta_supervisorio}
-            painel = uvicorn.Server(uvicorn.Config(criar_painel(linha, info), host="0.0.0.0",
+            # Sem PIN, só este computador abre o painel; com PIN, a rede abre (tablet) e os comandos pedem o PIN.
+            host = "0.0.0.0" if a.pin else "127.0.0.1"
+            painel = uvicorn.Server(uvicorn.Config(criar_painel(linha, info, pin=a.pin), host=host,
                                                    port=a.porta_painel, log_level="warning"))
             tarefas.append(asyncio.create_task(painel.serve()))
-            print(f"Painel das Máquinas: http://localhost:{a.porta_painel}  "
-                  f"(outras telas: http://{ip_na_rede()}:{a.porta_painel})")
+            if a.pin:
+                print(f"Painel das Máquinas: http://localhost:{a.porta_painel}  "
+                      f"(tablet: http://{ip_na_rede()}:{a.porta_painel}, comandos pedem o PIN)")
+            else:
+                print(f"Painel das Máquinas: http://localhost:{a.porta_painel}  "
+                      "(só neste computador; para abrir no tablet, inicie com --pin)")
         else:
             print(f"AVISO: porta {a.porta_painel} ocupada; seguindo sem o Painel das Máquinas.")
     if not a.sem_console:
@@ -212,8 +219,12 @@ def main() -> None:
     ap.add_argument("--porta-painel", type=int, default=8001, help="porta HTTP do Painel das Máquinas")
     ap.add_argument("--sem-painel", action="store_true", help="não abre o Painel das Máquinas")
     ap.add_argument("--porta-supervisorio", type=int, default=8000, help="só para o link no painel")
+    ap.add_argument("--pin", help="abre o painel para a rede (tablet), com este PIN de 4 a 8 dígitos; "
+                                  "sem ele, o painel só abre neste computador")
     ap.add_argument("-v", "--verbose", action="store_true", help="log do pymodbus")
     a = ap.parse_args()
+    if a.pin is not None and not pin_valido(a.pin):
+        sys.exit("--pin deve ter de 4 a 8 dígitos (só números).")
     logging.basicConfig(level=logging.DEBUG if a.verbose else logging.WARNING)
     if porta_tcp_ocupada(a.porta):
         sys.exit(f"Já existe algo escutando em {a.porta} (outro simulador aberto?). Feche-o antes.")

@@ -8,7 +8,7 @@ import mapa
 from coletor.banco import Banco
 from coletor.coleta import Coletor
 from coletor.estados import Estado
-from simulador import controle
+from simulador import controle, painel
 from simulador.escravos import filtro_barramento, quem_responde
 from simulador.modelo import SEM_EVENTOS, Linha
 from simulador.painel import criar_painel
@@ -130,6 +130,65 @@ class TestApiPainel(unittest.TestCase):
     def test_pagina_e_fontes(self):
         self.assertIn("PAINEL DAS MÁQUINAS", self.cliente.get("/").text)
         self.assertEqual(self.cliente.get("/fontes/fira-sans-400.woff2").status_code, 200)
+
+    def test_sem_pin_nao_pede_pin(self):
+        self.assertFalse(self.cliente.get("/api/estado").json()["pin_exigido"])
+        self.assertEqual(self.cliente.post("/api/pin").status_code, 200)
+
+
+class TestPin(unittest.TestCase):
+    """Painel aberto para a rede (simulador com --pin): ver é livre, comandar exige o PIN."""
+
+    def setUp(self):
+        self.agora = 1000.0
+        self.linha = Linha("base", eventos=SEM_EVENTOS, seed=1)
+        self.cliente = TestClient(criar_painel(self.linha, pin="4821", relogio=lambda: self.agora))
+
+    def emergencia(self, pin=None):
+        return self.cliente.post("/api/maquinas/2/emergencia", json={"valor": True},
+                                 headers={"X-PIN": pin} if pin is not None else {})
+
+    def test_ver_estado_nao_exige_pin(self):
+        r = self.cliente.get("/api/estado")
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["pin_exigido"])
+
+    def test_comando_sem_pin_ou_errado_nao_age(self):
+        self.assertEqual(self.emergencia().status_code, 401)
+        self.assertEqual(self.emergencia("0000").status_code, 401)
+        self.assertFalse(self.linha.maquinas[1].emergencia)
+
+    def test_pin_certo_age(self):
+        self.assertEqual(self.cliente.post("/api/pin", headers={"X-PIN": "4821"}).status_code, 200)
+        self.assertEqual(self.emergencia("4821").status_code, 200)
+        self.assertTrue(self.linha.maquinas[1].emergencia)
+
+    def test_todos_os_comandos_protegidos(self):
+        rotas = [r.path for r in self.cliente.app.routes if "POST" in getattr(r, "methods", set())]
+        self.assertGreaterEqual(len(rotas), 8)
+        for caminho in rotas:
+            caminho = caminho.replace("{numero}", "2")
+            self.assertEqual(self.cliente.post(caminho, json={"valor": 1}).status_code, 401, caminho)
+
+    def test_bloqueia_apos_tentativas_erradas(self):
+        for _ in range(painel.MAX_TENTATIVAS - 1):
+            self.assertEqual(self.emergencia("1111").status_code, 401)
+        self.assertEqual(self.emergencia("1111").status_code, 429)
+        self.assertEqual(self.emergencia("4821").status_code, 429)  # nem o certo passa durante o bloqueio
+        self.agora += painel.BLOQUEIO_S + 1
+        self.assertEqual(self.emergencia("4821").status_code, 200)
+
+    def test_acerto_zera_as_tentativas(self):
+        for _ in range(painel.MAX_TENTATIVAS - 1):
+            self.emergencia("1111")
+        self.emergencia("4821")
+        self.assertEqual(self.emergencia("1111").status_code, 401)  # recomeçou a contagem
+
+    def test_formato_do_pin(self):
+        for valido in ("1234", "12345678"):
+            self.assertTrue(painel.pin_valido(valido))
+        for invalido in ("123", "123456789", "12a4", ""):
+            self.assertFalse(painel.pin_valido(invalido))
 
 
 if __name__ == "__main__":

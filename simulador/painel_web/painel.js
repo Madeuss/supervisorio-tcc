@@ -28,6 +28,8 @@ function icone(nome) {
     sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.1-17.1 1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4"/>',
     lua: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
     externo: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    cadeado: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+    aberto: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
   }[nome];
   return `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${c}</svg>`;
 }
@@ -52,10 +54,15 @@ async function buscar() {
 async function enviar(caminho, corpo) {
   try {
     const r = await fetch(caminho, {
-      method: "POST", headers: { "Content-Type": "application/json" },
+      method: "POST", headers: cabecalhos(),
       body: corpo === undefined ? undefined : JSON.stringify(corpo),
     });
     const dados = await r.json();
+    if (r.status === 401 || r.status === 429) {  // sem PIN, PIN trocado ou bloqueado por tentativas
+      if (r.status === 401) esquecerPin();
+      abrirPin(r.status === 429 ? dados.detail : "Digite o PIN para usar os botões.");
+      return;
+    }
     if (!r.ok) {
       mostrarErro(typeof dados.detail === "string" ? dados.detail : "Valor inválido.");
       return;
@@ -66,6 +73,81 @@ async function enviar(caminho, corpo) {
   }
 }
 const cmd = (n, acao, valor) => enviar(`/api/maquinas/${n}/${acao}`, valor === undefined ? undefined : { valor });
+
+// ------------------------------------------------------------------ PIN (só com o simulador iniciado com --pin)
+
+let pin = null;
+try { pin = localStorage.getItem("painel.pin"); } catch { /* sem armazenamento: pede a cada visita */ }
+let pinPerguntado = false;
+
+function cabecalhos() {
+  const h = { "Content-Type": "application/json" };
+  if (pin) h["X-PIN"] = pin;
+  return h;
+}
+
+function guardarPin(valor) {
+  pin = valor;
+  try { localStorage.setItem("painel.pin", valor); } catch { /* vale só nesta visita */ }
+}
+
+function esquecerPin() {
+  pin = null;
+  try { localStorage.removeItem("painel.pin"); } catch { /* nada a limpar */ }
+}
+
+function abrirPin(mensagem = "") {
+  const dialogo = $("#dialogo-pin");
+  $("#erro-pin").textContent = mensagem;
+  $("#campo-pin").value = "";
+  $("#campo-pin").removeAttribute("aria-invalid");
+  if (!dialogo.open) dialogo.showModal();
+  $("#campo-pin").focus();
+}
+
+function desenharPin(e) {
+  const botao = $("#botao-pin");
+  botao.hidden = !e.pin_exigido;
+  if (!e.pin_exigido) return;
+  const liberado = Boolean(pin);
+  botao.dataset.liberado = String(liberado);
+  botao.innerHTML = liberado ? `${icone("aberto")}Botões liberados` : `${icone("cadeado")}Liberar botões`;
+  botao.title = liberado ? "Clique para bloquear de novo neste aparelho" : "";
+  if (pinPerguntado) return;
+  pinPerguntado = true;
+  if (!liberado) { abrirPin(); return; }
+  // PIN guardado de outra vez: o simulador pode ter sido reiniciado com outro PIN.
+  fetch("/api/pin", { method: "POST", headers: cabecalhos() }).then((r) => {
+    if (r.status === 401) { esquecerPin(); desenharPin(e); abrirPin("O PIN mudou desde a última vez."); }
+  }).catch(() => {});
+}
+
+function iniciarPin() {
+  $("#botao-pin").addEventListener("click", () => {
+    if (pin) { esquecerPin(); if (estado) desenharPin(estado); } else abrirPin();
+  });
+  $("#pin-olhar").addEventListener("click", () => $("#dialogo-pin").close());
+  $("#form-pin").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const campo = $("#campo-pin");
+    const valor = campo.value.trim();
+    const erro = (msg) => { $("#erro-pin").textContent = msg; campo.setAttribute("aria-invalid", "true"); campo.select(); };
+    if (!/^\d{4,8}$/.test(valor)) return erro("O PIN tem de 4 a 8 números.");
+    try {
+      const r = await fetch("/api/pin", { method: "POST", headers: { "Content-Type": "application/json", "X-PIN": valor } });
+      if (r.ok) {
+        guardarPin(valor);
+        $("#dialogo-pin").close();
+        if (estado) desenharPin(estado);
+        return;
+      }
+      const dados = await r.json();
+      erro(r.status === 429 ? dados.detail : "PIN incorreto.");
+    } catch {
+      erro("O simulador não respondeu.");
+    }
+  });
+}
 
 // ------------------------------------------------------------------ situação local da máquina
 
@@ -237,6 +319,7 @@ function desenhar(e) {
     });
   }
   grupo.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cenario === e.cenario)));
+  desenharPin(e);
   if (e.info?.porta_supervisorio) $("#link-sup").href = `${location.protocol}//${location.hostname}:${e.info.porta_supervisorio}/`;
 
   const ev = $("#eventos");
@@ -272,4 +355,5 @@ async function ciclo() {
 
 $("#link-sup").insertAdjacentHTML("beforeend", icone("externo"));
 iniciarTema();
+iniciarPin();
 ciclo();
