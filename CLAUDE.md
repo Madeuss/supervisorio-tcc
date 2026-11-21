@@ -91,7 +91,7 @@ Confirmar no final ou quando o assunto voltar. Até lá, o código segue o que e
 
 ## Próximo passo
 
-Prontos e testados (ver README): simulador, coletor, API (FastAPI, só leitura) e dashboard web (sinótico ao vivo + histórico, tema escuro/claro, fontes locais). Decisões visuais em `web/DESIGN.md`. `python iniciar.py` sobe tudo.
+Prontos e testados (ver README): simulador, coletor, API (FastAPI, só leitura) e dashboard web (sinótico ao vivo + histórico, tema escuro/claro, fontes locais). Decisões visuais em `web/DESIGN.md`. `python iniciar.py` sobe tudo (atalhos em `tcc.cmd`: `.\tcc demo`, `.\tcc feira PIN`, `.\tcc testes`).
 
 Painel das Máquinas pronto (troca de endereço Modbus ao vivo, com conflito simulado; troca de cenário ao vivo). Possíveis próximos: visão "andon" para TV distante, roteiro da demo, documentação final para a banca.
 

@@ -3,7 +3,22 @@
 TCC de Engenharia Elétrica. Supervisório que lê 5 máquinas em sequência via Modbus RTU,
 mostra o estado de cada uma, guarda o histórico e aponta o gargalo da linha.
 
-## Preparar o ambiente
+## Atalhos (`tcc.cmd`)
+
+Como os "scripts" de um `package.json`. No terminal do VS Code (PowerShell), na pasta do projeto:
+
+| Comando | O que faz |
+|---|---|
+| `.\tcc instalar` | cria o `.venv` e instala as dependências (uma vez por computador, ou quando o `requirements.txt` mudar) |
+| `.\tcc demo` | sobe tudo, 5× mais rápido; painel só neste computador |
+| `.\tcc feira 4821` | igual ao `demo`, com o painel liberado no tablet com esse PIN |
+| `.\tcc real` | sobe tudo em tempo real (ensaios com peças/h) |
+| `.\tcc testes` | roda os testes automáticos |
+
+Opções extras vão direto para o `iniciar.py`: `.\tcc demo --cenario melhoria`. No Prompt de Comando
+(cmd), sem o `.\`. Sem argumento, `.\tcc` lista os comandos.
+
+## Preparar o ambiente (sem o atalho)
 
 ```powershell
 python -m venv .venv
@@ -18,7 +33,8 @@ python iniciar.py                                  # cenário base, tempo real
 python iniciar.py --cenario melhoria --velocidade 5
 ```
 
-Sobe simulador, coletor e supervisório. Duas telas:
+Com o `.venv` ativado (senão, `.venv\Scripts\python iniciar.py`). Sobe simulador, coletor e
+supervisório. Duas telas:
 
 | Endereço | Tela | Papel |
 |---|---|---|
@@ -155,6 +171,7 @@ aguardando peça.
 | `api/app.py` | API HTTP somente leitura (FastAPI) e servidor das páginas |
 | `web/` | dashboard: HTML, CSS e JavaScript puro (sem build), fontes locais, `DESIGN.md` |
 | `iniciar.py` | sobe simulador + coletor + dashboard |
+| `tcc.cmd` | atalhos: instalar, demo, feira, real, testes |
 | `tests/` | testes do modelo, da camada Modbus, dos estados, do banco, do gargalo e da API |
 
 ## Banco de dados
