@@ -2,6 +2,7 @@
 
     python iniciar.py                              # cenário base, tempo real
     python iniciar.py --cenario melhoria --velocidade 5
+    python iniciar.py --porta-m1 COM5              # M1 externa, M2 a M5 simuladas
 
 Supervisório em http://localhost:8000 e Painel das Máquinas em http://localhost:8001.
 O simulador fica neste terminal (os mesmos comandos do painel: f/e/d/c N, a N END; q sai
@@ -14,6 +15,8 @@ import sys
 import time
 from pathlib import Path
 
+import mapa
+
 RAIZ = Path(__file__).resolve().parent
 LOGS = RAIZ / "dados" / "logs"
 
@@ -25,34 +28,54 @@ def main() -> None:
     ap.add_argument("--velocidade", default="1")
     ap.add_argument("--porta-web", default="8000", help="supervisório")
     ap.add_argument("--porta-painel", default="8001", help="Painel das Máquinas")
-    ap.add_argument("--banco", default="dados/supervisorio.db")
+    origem_m1 = ap.add_mutually_exclusive_group()
+    origem_m1.add_argument("--m1-wokwi", action="store_true", help="usa a M1 do Wokwi na linha")
+    origem_m1.add_argument("--porta-m1", help="porta da M1 externa, por exemplo COM5 ou /dev/ttyUSB0")
+    ap.add_argument("--banco", help="arquivo SQLite para o histórico da linha")
     a = ap.parse_args()
+
+    porta_m1 = a.porta_m1
+    banco_padrao = "dados/supervisorio.db"
+    if a.m1_wokwi:
+        porta_m1 = mapa.PORTA_M1_WOKWI
+        banco_padrao = "dados/supervisorio-wokwi.db"
+    elif porta_m1:
+        banco_padrao = "dados/supervisorio-m1.db"
+    if porta_m1 == mapa.PORTA_PADRAO:
+        ap.error("--porta-m1 deve ser diferente da porta do simulador")
+
+    banco = a.banco or banco_padrao
+    args_simulador = ["-m", "simulador", "--cenario", a.cenario, "--velocidade", a.velocidade,
+                      "--status", "0", "--porta-painel", a.porta_painel, "--porta-supervisorio", a.porta_web]
+    args_coletor = ["-m", "coletor", "--banco", banco, "--resumo", "0"]
+    if porta_m1:
+        args_simulador += ["--banco-m1", banco]
+        args_coletor += ["--porta-m1", porta_m1]
 
     LOGS.mkdir(parents=True, exist_ok=True)
     py = sys.executable
-    fundo = []
+    processos = []
     try:
         print("Iniciando simulador, coletor e dashboard...\n", flush=True)
-        simulador = subprocess.Popen([py, "-m", "simulador", "--cenario", a.cenario,
-                                      "--velocidade", a.velocidade, "--status", "0",
-                                      "--porta-painel", a.porta_painel,
-                                      "--porta-supervisorio", a.porta_web], cwd=RAIZ)
+        simulador = subprocess.Popen([py, *args_simulador], cwd=RAIZ)
+        processos.append(simulador)
         time.sleep(1.5)  # o coletor espera a porta, mas assim o log começa limpo
-        for nome, args in (("coletor", ["-m", "coletor", "--banco", a.banco, "--resumo", "0"]),
-                           ("api", ["-m", "api", "--banco", a.banco, "--porta", a.porta_web])):
-            log = open(LOGS / f"{nome}.log", "a", encoding="utf-8")
+        for nome, args in (("coletor", args_coletor),
+                           ("api", ["-m", "api", "--banco", banco, "--porta", a.porta_web])):
             # stdin=DEVNULL: no Windows, herdar o teclado que o simulador está lendo trava a
             # partida do processo filho até a próxima linha digitada.
-            fundo.append(subprocess.Popen([py, *args], cwd=RAIZ, stdin=subprocess.DEVNULL,
-                                          stdout=log, stderr=subprocess.STDOUT))
+            with open(LOGS / f"{nome}.log", "a", encoding="utf-8") as log:
+                processos.append(subprocess.Popen([py, *args], cwd=RAIZ, stdin=subprocess.DEVNULL,
+                                                  stdout=log, stderr=subprocess.STDOUT))
         print(f"Supervisório: http://localhost:{a.porta_web}   (logs em {LOGS.relative_to(RAIZ)})\n", flush=True)
         simulador.wait()
     except KeyboardInterrupt:
         pass
     finally:
-        for p in fundo:
-            p.terminate()
-        for p in fundo:
+        for p in processos:
+            if p.poll() is None:
+                p.terminate()
+        for p in processos:
             try:
                 p.wait(timeout=5)
             except subprocess.TimeoutExpired:

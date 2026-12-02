@@ -63,8 +63,11 @@ def formatar_resumo(ind: list[Indicadores], g: Gargalo, prod: dict[int, tuple[in
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     sys.stderr.reconfigure(encoding="utf-8")
-    ap = argparse.ArgumentParser(description="Coletor (somente leitura) das 5 máquinas.")
+    ap = argparse.ArgumentParser(description="Coletor Modbus (somente leitura) das máquinas.")
     ap.add_argument("--porta", default=mapa.PORTA_PADRAO)
+    ap.add_argument("--porta-m1", help="porta alternativa para a M1")
+    ap.add_argument("--maquinas", type=int, nargs="+", choices=mapa.ENDERECOS,
+                    default=mapa.ENDERECOS, help="endereços a consultar (padrão: 1 a 5)")
     ap.add_argument("--baud", type=int, default=mapa.BAUDRATE)
     ap.add_argument("--banco", default="dados/supervisorio.db", help="arquivo SQLite")
     ap.add_argument("--periodo", type=float, default=1.0, help="intervalo entre varreduras (s)")
@@ -79,12 +82,22 @@ def main() -> None:
     logging.basicConfig(format="%(message)s", level=logging.WARNING)
     logging.getLogger("pymodbus").setLevel(logging.DEBUG if a.verbose else logging.CRITICAL)
 
+    enderecos = tuple(dict.fromkeys(a.maquinas))
+    if a.porta_m1 and (1 not in enderecos or a.porta_m1 == a.porta):
+        ap.error("--porta-m1 exige a inclusão da M1 e uma porta diferente de --porta")
+
     banco = Banco(a.banco)
     banco.registrar_maquinas(mapa.NOMES)
     leitor = LeitorModbus(a.porta, a.baud, a.timeout)
-    coletor = Coletor(leitor, banco, falhas_para_sem_com=a.falhas_sem_com, lacuna_max=max(5.0, 5 * a.periodo))
-    print(f"Coletor: {len(mapa.ENDERECOS)} máquinas em {a.porta}, a cada {a.periodo:g} s -> {a.banco}\n",
+    leitor_m1 = LeitorModbus(a.porta_m1, a.baud, a.timeout) if a.porta_m1 else None
+    coletor = Coletor(leitor, banco, enderecos=enderecos, falhas_para_sem_com=a.falhas_sem_com,
+                      lacuna_max=max(5.0, 5 * a.periodo),
+                      leitores_por_endereco={1: leitor_m1} if leitor_m1 else None)
+    print(f"Coletor: endereços {', '.join(map(str, enderecos))}, a cada {a.periodo:g} s -> {a.banco}",
           flush=True)
+    print(f"Porta principal: {a.porta}", flush=True)
+    if leitor_m1:
+        print(f"Porta da M1: {a.porta_m1}", flush=True)
 
     n = 0
     proxima = time.monotonic()
@@ -109,6 +122,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        if leitor_m1:
+            leitor_m1.fechar()
         leitor.fechar()
         banco.fechar()
 

@@ -10,13 +10,35 @@ import logging
 import socket
 import time
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from pymodbus import FramerType, ModbusException
 from pymodbus.client import ModbusSerialClient
+from serial import SerialException, serial_for_url
 
 import mapa
 
 log = logging.getLogger("coletor")
+
+
+class _ClienteRFC2217(ModbusSerialClient):
+    """Abre a serial virtual do Wokwi sem o write_timeout rejeitado pelo PySerial."""
+
+    def connect(self) -> bool:
+        if not self.connected:
+            params = self.comm_params
+            try:
+                self.socket = serial_for_url(
+                    params.host,
+                    baudrate=params.baudrate,
+                    bytesize=params.bytesize,
+                    parity=params.parity,
+                    stopbits=params.stopbits,
+                    timeout=params.timeout_connect,
+                )
+            except SerialException as erro:
+                log.debug("Falha na conexão RFC2217 com %s: %s", params.host, erro)
+        return self.connected
 
 
 class LeitorModbus:
@@ -28,7 +50,8 @@ class LeitorModbus:
         self._intervalo_reconexao = intervalo_reconexao
         self._ultima_tentativa = -float("inf")
         self._estava_conectado: bool | None = None
-        self._cliente = ModbusSerialClient(
+        cliente_serial = _ClienteRFC2217 if porta.startswith("rfc2217://") else ModbusSerialClient
+        self._cliente = cliente_serial(
             port=porta,
             framer=FramerType.RTU,
             baudrate=baudrate,
@@ -44,13 +67,13 @@ class LeitorModbus:
         return self._cliente.connected
 
     def _porta_tcp_responde(self) -> bool:
-        """No modo socket://, testa a porta antes: no Windows, conectar numa porta TCP fechada
+        """Nas portas virtuais, testa o TCP antes: no Windows, conectar numa porta fechada
         trava ~2 s, o que estouraria a varredura de 1 s. Porta serial não precisa disso."""
-        if not self.porta.startswith("socket://"):
+        if not self.porta.startswith(("socket://", "rfc2217://")):
             return True
-        host, _, numero = self.porta.removeprefix("socket://").rpartition(":")
+        destino = urlsplit(self.porta)
         try:
-            with socket.create_connection((host, int(numero)), timeout=0.3):
+            with socket.create_connection((destino.hostname, destino.port), timeout=0.3):
                 return True
         except OSError:
             return False

@@ -1,4 +1,5 @@
 .venv/
+.pio/
 __pycache__/
 *.pyc
 *.db

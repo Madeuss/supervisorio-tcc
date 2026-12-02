@@ -228,6 +228,14 @@ function desenhar(e) {
 
   $("#relogio").textContent = relogio(e.tempo);
   $("#velocidade").textContent = e.info?.velocidade && e.info.velocidade !== 1 ? `· ${String(e.info.velocidade).replace(".", ",")}×` : "";
+  const fluxoM1 = $("#fluxo-m1");
+  fluxoM1.hidden = !e.m1_externa;
+  if (e.m1_externa) {
+    const pendentes = e.pecas_pendentes_m1;
+    fluxoM1.textContent = pendentes
+      ? `M1 externa · Peças aguardando espaço na M2: ${fmtInt(pendentes)}.`
+      : "A M1 externa alimenta a fila da M2.";
+  }
   const grupo = $("#cenarios");
   if (!grupo.children.length) {
     grupo.innerHTML = e.cenarios.map((c) => `<button type="button" data-cenario="${c}">${c[0].toUpperCase()}${c.slice(1)}</button>`).join("");

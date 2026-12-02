@@ -20,6 +20,7 @@ import argparse
 import asyncio
 import logging
 import socket
+import sqlite3
 import sys
 import time
 from functools import partial
@@ -29,6 +30,7 @@ from pymodbus import FramerType
 from pymodbus.server import ModbusSerialServer
 
 import mapa
+from coletor.banco import Banco
 from simulador import controle
 from simulador.escravos import criar_escravos, filtro_barramento, quem_responde
 from simulador.modelo import CENARIOS, DT, SEM_EVENTOS, Eventos, Linha
@@ -73,7 +75,8 @@ def imprimir_status(linha: Linha) -> None:
     print(f"[{agora(linha)}] cenário {linha.cenario} | peças boas na saída: {linha.saida_linha}")
     print(f"  {'Máquina':<17}{'end':>4}{'fase':>12}{'lig':>5}{'emg':>4}{'flh':>4}{'com':>4}"
           f"{'fila':>6}{'peças':>8}{'refugo':>7}")
-    for i, m in enumerate(linha.maquinas):
+    for i in linha.indices_simulados:
+        m = linha.maquinas[i]
         fila = "-" if i == 0 else str(linha.filas[i])
         responde = quem_responde(linha, m.endereco_modbus) == i
         print(f"  M{m.endereco} {m.nome:<14}{m.endereco_modbus:>4}{m.fase.value:>12}{int(m.ligada):>5}"
@@ -136,6 +139,27 @@ async def rodar_linha(linha: Linha, velocidade: float, status_s: float) -> None:
             proximo_status += status_s
 
 
+def ler_pecas_m1(caminho: str, inicio: float, ultimo_id: int) -> tuple[int, int]:
+    banco = Banco(caminho, somente_leitura=True)
+    try:
+        return banco.novas_pecas_boas(1, inicio, ultimo_id)
+    finally:
+        banco.fechar()
+
+
+async def alimentar_m2(linha: Linha, caminho: str, inicio: float) -> None:
+    ultimo_id = 0
+    while True:
+        try:
+            ultimo_id, pecas = await asyncio.to_thread(ler_pecas_m1, caminho, inicio, ultimo_id)
+            linha.pecas_pendentes_m1 += pecas
+        except FileNotFoundError:  # o coletor ainda vai criar o banco
+            pass
+        except sqlite3.OperationalError as erro:
+            logging.debug("Aguardando leitura da produção da M1: %s", erro)
+        await asyncio.sleep(0.25)
+
+
 async def ler_console(linha: Linha) -> None:
     loop = asyncio.get_running_loop()
     while True:
@@ -154,8 +178,10 @@ def porta_livre(porta: int) -> bool:
 
 
 async def principal(a: argparse.Namespace) -> None:
+    inicio = time.time()
     eventos = SEM_EVENTOS if a.sem_eventos else Eventos()
-    linha = Linha(a.cenario, capacidade_fila=a.fila, eventos=eventos, seed=a.seed)
+    linha = Linha(a.cenario, capacidade_fila=a.fila, eventos=eventos, seed=a.seed,
+                  m1_externa=bool(a.banco_m1))
     servidor = ModbusSerialServer(
         criar_escravos(linha),
         framer=FramerType.RTU,
@@ -166,11 +192,15 @@ async def principal(a: argparse.Namespace) -> None:
         stopbits=mapa.BITS_PARADA,
         trace_packet=partial(filtro_barramento, linha),
     )
-    print(f"Simulador: 5 máquinas (end. Modbus {mapa.ENDERECOS[0]}–{mapa.ENDERECOS[-1]}) em {a.porta}, "
+    primeiro = linha.maquinas[linha.indices_simulados.start].endereco
+    print(f"Simulador: M{primeiro}–M{mapa.ENDERECOS[-1]} em {a.porta}, "
           f"{a.baud} 8{mapa.PARIDADE}{mapa.BITS_PARADA}, cenário '{a.cenario}', velocidade {a.velocidade:g}x")
 
     tarefas = [asyncio.create_task(servidor.serve_forever()),
                asyncio.create_task(rodar_linha(linha, a.velocidade, a.status))]
+    if a.banco_m1:
+        tarefas.append(asyncio.create_task(alimentar_m2(linha, a.banco_m1, inicio)))
+        print(f"M1 externa: fila da M2 alimentada pela produção registrada em {a.banco_m1}")
     painel = None
     if not a.sem_painel:
         if porta_livre(a.porta_painel):
@@ -201,6 +231,7 @@ def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser(description="Simulador Modbus RTU das 5 máquinas, com o Painel das Máquinas.")
     ap.add_argument("--porta", default=mapa.PORTA_PADRAO, help="COMx, /dev/tty... ou socket://host:porta")
+    ap.add_argument("--banco-m1", help="simula M2 a M5 e lê a produção da M1 externa deste banco")
     ap.add_argument("--baud", type=int, default=mapa.BAUDRATE)
     ap.add_argument("--cenario", choices=CENARIOS, default="base")
     ap.add_argument("--velocidade", type=float, default=1.0, help="fator de tempo (10 = 10x mais rápido)")

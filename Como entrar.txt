@@ -1,0 +1,13 @@
+https://github.com/Madeuss/supervisorio-tcc
+
+No PowerShell, na pasta do repositório:
+.\tcc instalar
+
+Para a apresentação, compile a pasta ESP.32 com o PlatformIO e inicie o Wokwi no VS Code.
+Na raiz do repositório, rode:
+.\.venv\Scripts\python.exe iniciar.py --m1-wokwi
+
+Supervisório: http://localhost:8000/
+
+Para a demo offline com as cinco máquinas no simulador Python, rode .\tcc demo.
+O README.md traz o roteiro completo.

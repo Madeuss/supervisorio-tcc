@@ -59,6 +59,46 @@ def avancar(linha, coletor, segundos, t_inicial):
     return ts
 
 
+class TestLinhaHibrida(unittest.TestCase):
+    def test_coleta_as_duas_fontes_no_mesmo_banco(self):
+        externa = Linha(eventos=SEM_EVENTOS, seed=1)
+        python = Linha(eventos=SEM_EVENTOS, seed=2, m1_externa=True)
+        banco = Banco()
+        self.addCleanup(banco.fechar)
+        banco.registrar_maquinas(mapa.NOMES)
+        coletor = Coletor(LeitorSimulado(python), banco,
+                          leitores_por_endereco={1: LeitorSimulado(externa)})
+
+        externa.maquinas[0].contador = 90
+        coletor.varrer(T0)
+        externa.maquinas[0].contador = 94
+        externa.maquinas[0].refugo = 1
+        coletor.varrer(T0 + 1)
+
+        leituras = {r["maquina"]: r["contador"] for r in banco.leituras_atuais()}
+        self.assertEqual(leituras, {1: 94, 2: 0, 3: 0, 4: 0, 5: 0})
+        self.assertEqual(banco.producao(T0, T0 + 1)[1], (4, 1))
+
+        externa.maquinas[0].sem_com_t = math.inf
+        for i in range(2, 5):
+            coletor.varrer(T0 + i)
+        leituras = {r["maquina"]: r["estado"] for r in banco.leituras_atuais()}
+        self.assertEqual(leituras[1], "SEM_COMUNICACAO")
+        self.assertEqual(leituras[2], "AGUARDANDO")
+
+    def test_fluxo_considera_pecas_boas_da_sessao_uma_vez(self):
+        banco = Banco()
+        self.addCleanup(banco.fechar)
+        banco.registrar_maquinas(mapa.NOMES)
+        banco.registrar_producao(1, T0 - 5, 10, 0)
+        banco.registrar_producao(2, T0 + 1, 20, 0)
+        banco.registrar_producao(1, T0 + 1, 4, 1)
+        banco.registrar_producao(1, T0 + 1, 2, 0)
+        cursor, pecas = banco.novas_pecas_boas(1, T0, 0)
+        self.assertEqual(pecas, 5)
+        self.assertEqual(banco.novas_pecas_boas(1, T0, cursor), (cursor, 0))
+
+
 class TestPontaAPonta(unittest.TestCase):
     def gargalo(self, cenario):
         linha, banco, coletor = montar(cenario)

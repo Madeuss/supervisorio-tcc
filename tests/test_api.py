@@ -5,6 +5,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 
@@ -47,7 +48,8 @@ class TestApi(unittest.TestCase):
         self.assertEqual(categorias["SEM_COMUNICACAO"], "desconhecido")
 
     def test_atual(self):
-        a = self.cliente.get("/api/atual").json()
+        with patch("api.app.time.time", return_value=self.fim + 1):
+            a = self.cliente.get("/api/atual").json()
         self.assertTrue(a["coletor_ativo"])
         self.assertEqual([m["endereco"] for m in a["maquinas"]], list(mapa.ENDERECOS))
         self.assertTrue(all(m["estado"] and m["desde"] and len(m["entradas"]) == 6 for m in a["maquinas"]))
