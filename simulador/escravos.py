@@ -48,7 +48,7 @@ def registradores_entrada(m: Maquina) -> list[int]:
 
 def maquinas_no_endereco(linha: Linha, endereco: int) -> list[int]:
     """Índices das máquinas configuradas neste endereço Modbus (mais de uma = conflito)."""
-    return [i for i, m in enumerate(linha.maquinas) if m.endereco_modbus == endereco]
+    return [i for i in linha.indices_simulados if linha.maquinas[i].endereco_modbus == endereco]
 
 
 def quem_responde(linha: Linha, endereco: int) -> int | None:

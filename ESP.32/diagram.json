@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "author": "TCC 2026",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 158.3, "left": 119.8, "attrs": {} },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn1",
+      "top": 83,
+      "left": 19.2,
+      "attrs": { "color": "green", "xray": "1", "label": "START", "key": "S" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 195.95,
+      "left": 297.6,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led1",
+      "top": 130.8,
+      "left": 368.6,
+      "attrs": { "color": "green" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn2",
+      "top": 140.6,
+      "left": 19.2,
+      "attrs": { "color": "red", "xray": "1", "label": "STOP", "key": "X" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn3",
+      "top": 198.2,
+      "left": 19.2,
+      "attrs": { "color": "yellow", "xray": "1", "label": "S2 · Peça", "key": "P" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn4",
+      "top": 255.8,
+      "left": 9.6,
+      "attrs": { "color": "blue", "xray": "1", "label": "S1 · Entrada", "key": "A" }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led2",
+      "top": 130.8,
+      "left": 416.6,
+      "attrs": { "color": "red" }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 253.55,
+      "left": 297.6,
+      "attrs": { "value": "330" }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "sobrecarga",
+      "top": 393.2,
+      "left": 180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "rotuloSobrecarga",
+      "top": 436,
+      "left": 140,
+      "attrs": { "text": "Sobrecarga" }
+    },
+    {
+      "type": "wokwi-slide-switch",
+      "id": "falhaSensor",
+      "top": 393.2,
+      "left": 320,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "rotuloFalhaSensor",
+      "top": 436,
+      "left": 278,
+      "attrs": { "text": "Falha de sensor" }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "rearme",
+      "top": 395.2,
+      "left": 455,
+      "attrs": { "color": "white", "label": "REARME", "key": "R" }
+    }
+  ],
+  "connections": [
+    [ "btn1:1.r", "esp:D21", "green", [ "h19.4", "v-28.8", "h144", "v154" ] ],
+    [ "btn1:2.r", "esp:GND.1", "black", [ "v-38.2", "h144.2", "v163.3" ] ],
+    [ "r1:1", "esp:D23", "green", [ "v0" ] ],
+    [ "led1:A", "r1:2", "green", [ "v0" ] ],
+    [ "led1:C", "esp:GND.1", "black", [ "v0" ] ],
+    [ "btn2:2.r", "esp:GND.1", "black", [ "h9.8", "v-95.8", "h134.4", "v163.3" ] ],
+    [ "btn2:1.r", "esp:D22", "red", [ "v-115.2", "h153.8", "v86.7" ] ],
+    [ "btn3:2.r", "esp:GND.1", "black", [ "v153.8", "h144.2", "v-76.7" ] ],
+    [ "btn3:1.r", "esp:D19", "gold", [ "h9.8", "v163.2", "h144", "v-134.3" ] ],
+    [ "btn4:1.r", "esp:D18", "blue", [ "h173", "v-28.8" ] ],
+    [ "btn4:2.r", "esp:GND.1", "black", [ "v115.4", "h153.8", "v-95.9" ] ],
+    [ "led2:C", "esp:GND.1", "black", [ "v0" ] ],
+    [ "esp:D26", "r2:1", "red", [ "h0" ] ],
+    [ "r2:2", "led2:A", "red", [ "h85.2" ] ],
+    [ "sobrecarga:2", "esp:D32", "orange", [] ],
+    [ "sobrecarga:3", "esp:GND.1", "black", [] ],
+    [ "falhaSensor:2", "esp:D33", "purple", [] ],
+    [ "falhaSensor:3", "esp:GND.1", "black", [] ],
+    [ "rearme:1.r", "esp:D25", "gray", [] ],
+    [ "rearme:2.r", "esp:GND.1", "black", [] ]
+  ],
+  "dependencies": {}
+}

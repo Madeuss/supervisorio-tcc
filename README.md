@@ -26,13 +26,60 @@ Opções extras vão direto para o `iniciar.py`: `.\tcc demo --cenario melhoria`
 
 ## Preparar o ambiente (sem o atalho)
 
+Na raiz do repositório, com Python 3.11 ou mais recente, rode no PowerShell:
+
 ```powershell
 python -m venv .venv
-.venv\Scripts\activate
-pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Rodar a demo inteira (um comando)
+Nos comandos abaixo, use `python` com o ambiente virtual ativo ou troque `python` por
+`.\.venv\Scripts\python.exe`.
+
+## Apresentar o TCC em outro notebook com a M1 no Wokwi
+
+A apresentação usa o ESP32 simulado no Wokwi como M1 e o simulador Python para M2 a M5.
+No outro notebook Windows, faça o seguinte.
+
+1. Clone ou baixe o repositório e instale as dependências Python como indicado acima.
+2. Instale **PlatformIO IDE** e **Wokwi for VS Code**. Ative a licença do Wokwi com
+   **Wokwi: Request a New License** na paleta de comandos (`F1`).
+3. Abra `ESP.32` como pasta no VS Code e use **PlatformIO: Build**. Se o `pio` estiver
+   disponível no terminal, o comando equivalente na raiz é `pio run -d ESP.32`.
+4. Pressione `F1`, escolha **Wokwi: Start Simulator** e mantenha a aba da simulação visível.
+   Se estiver com a raiz inteira aberta no VS Code, escolha `ESP.32/wokwi.toml` em
+   **Wokwi: Select Config File** antes de iniciar.
+5. Na raiz do repositório, encerre uma demo anterior com `q`, caso esteja aberta, e execute:
+
+   ```powershell
+   .\.venv\Scripts\python.exe iniciar.py --m1-wokwi
+   ```
+
+Abra o [Supervisório](http://localhost:8000/) no mesmo notebook. O coletor consulta o ESP32
+simulado pela porta serial virtual local `rfc2217://127.0.0.1:4000`. M2 a M5 são operadas
+no [Painel das Máquinas](http://localhost:8001/), e a M1 é operada no circuito Wokwi.
+O histórico fica em `dados/supervisorio-wokwi.db`.
+
+O arquivo `ESP.32/diagram.json` já define os componentes e as ligações. `ESP.32/src/main.cpp`
+contém o firmware, `ESP.32/platformio.ini` fixa a compilação e `ESP.32/wokwi.toml` configura
+o simulador. Os diretórios `.venv`, `.pio` e `dados/`
+são gerados localmente.
+
+Use internet para baixar o projeto, instalar as ferramentas e as dependências e rodar a
+apresentação no Wokwi com a licença comum. O
+[modo offline do Wokwi para VS Code](https://docs.wokwi.com/vscode/offline-mode) é oferecido
+no plano Pro. Após instalar as dependências Python, a demo abaixo funciona offline com as
+cinco máquinas simuladas em Python.
+
+### Conferir o fluxo de peças
+
+Aguarde a M1 aparecer no supervisório, pressione **START** e acione **S2**. Cada peça boa
+contada após a primeira leitura da M1 vai para a fila da M2. Quando a fila enche, as peças
+ficam pendentes até surgir espaço. Quando a M1 para, a M2 termina as peças recebidas e
+volta a **Aguardando peça**. A fila começa vazia a cada sessão e usa a produção nova
+registrada durante a sessão.
+
+## Rodar a demo com as cinco máquinas no simulador Python
 
 ```powershell
 python iniciar.py                                  # cenário base, tempo real
@@ -147,6 +194,37 @@ O padrão `socket://` leva os quadros RTU sobre TCP local e não precisa de driv
 numa porta serial de verdade no Windows, instale o [com0com](https://com0com.sourceforge.net/),
 que cria um par de portas ligadas entre si (o equivalente ao `socat` do Linux).
 
+## Testar só a M1 do Wokwi
+
+Compile o firmware e inicie o Wokwi conforme a seção de apresentação.
+O ESP32 responde no endereço 1, em 19200 8N1, pela porta serial virtual RFC2217.
+
+Na raiz do supervisório, rode em terminais separados:
+
+```powershell
+python -m coletor --porta rfc2217://127.0.0.1:4000 --maquinas 1 --banco dados/teste-m1.db
+python -m api --banco dados/teste-m1.db
+```
+
+O botão verde (**START**) liga a esteira, o amarelo (**S2**) soma uma peça e manter o azul
+(**S1**) pressionado por cinco segundos gera o código 3 (atolamento). Ao soltar S1, a falha
+é limpa e a esteira pode ser ligada com um novo START. O botão vermelho (**STOP**) para a
+esteira.
+
+As chaves **Sobrecarga** (código 1) e **Falha de sensor** (código 2) simulam a causa da
+falha quando estão à direita. A primeira dessas falhas trava a esteira. Volte as duas
+chaves para a esquerda e pressione o botão branco **REARME** (tecla R). Em seguida,
+pressione **START**. Emergência, saída ocupada e refugo são publicados com valor zero
+nesse protótipo.
+
+Com a simulação aberta e o coletor parado, rode o teste de endereçamento:
+
+```powershell
+$env:TESTAR_M1_WOKWI = "1"
+python -m unittest -v tests.test_wokwi_m1
+Remove-Item Env:TESTAR_M1_WOKWI
+```
+
 ## Validar o modelo sem Modbus
 
 ```powershell
@@ -175,6 +253,7 @@ aguardando peça.
 | `coletor/gargalo.py` | indicadores por máquina e detecção do gargalo |
 | `coletor/__main__.py` | laço do coletor e resumo no terminal |
 | `api/app.py` | API HTTP somente leitura (FastAPI) e servidor das páginas |
+| `ESP.32/` | firmware Modbus da M1 e circuito Wokwi |
 | `web/` | dashboard: HTML, CSS e JavaScript puro (sem build), fontes locais, `DESIGN.md` |
 | `iniciar.py` | sobe simulador + coletor + dashboard |
 | `tcc.cmd` | atalhos: instalar, demo, feira, real, testes |

@@ -165,6 +165,14 @@ class Banco:
             prod[maquina] = (pecas, refugo)
         return prod
 
+    def novas_pecas_boas(self, maquina: int, inicio: float, ultimo_id: int) -> tuple[int, int]:
+        """Retorna o novo cursor e as peças boas registradas desde a última consulta."""
+        return self.con.execute(
+            "SELECT COALESCE(MAX(id), :ultimo), COALESCE(SUM(MAX(pecas - refugo, 0)), 0) "
+            "FROM producao WHERE maquina = :maquina AND ts >= :inicio AND id > :ultimo",
+            {"maquina": maquina, "inicio": inicio, "ultimo": ultimo_id},
+        ).fetchone()
+
     def leituras_atuais(self) -> list[sqlite3.Row]:
         cur = self.con.cursor()
         cur.row_factory = sqlite3.Row

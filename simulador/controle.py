@@ -19,7 +19,8 @@ class ErroComando(ValueError):
 
 
 def maquina(linha: Linha, numero: int) -> Maquina:
-    for m in linha.maquinas:
+    for i in linha.indices_simulados:
+        m = linha.maquinas[i]
         if m.endereco == numero:
             return m
     raise ErroComando(f"Não existe a máquina M{numero}.")
@@ -82,7 +83,8 @@ def cenario(linha: Linha, nome: str) -> None:
 def estado(linha: Linha) -> dict:
     """Retrato da linha para o painel."""
     maquinas = []
-    for i, m in enumerate(linha.maquinas):
+    for i in linha.indices_simulados:
+        m = linha.maquinas[i]
         outras = [linha.maquinas[k].endereco for k in maquinas_no_endereco(linha, m.endereco_modbus) if k != i]
         maquinas.append({
             "numero": m.endereco,
@@ -107,6 +109,8 @@ def estado(linha: Linha) -> dict:
         "cenario": linha.cenario,
         "cenarios": list(CENARIOS),
         "capacidade_fila": linha.capacidade_fila,
+        "m1_externa": linha.m1_externa,
+        "pecas_pendentes_m1": linha.pecas_pendentes_m1,
         "saida_linha": linha.saida_linha,
         "codigos_falha": {str(k): v for k, v in mapa.CODIGOS_FALHA.items() if k},
         "endereco_faixa": [ENDERECO_MIN, ENDERECO_MAX],

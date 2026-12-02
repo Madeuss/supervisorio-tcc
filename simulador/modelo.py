@@ -126,13 +126,16 @@ class Linha:
     tempo: float = 0.0  # segundos simulados
     log: list[str] = field(default_factory=list)  # eventos para o console (consumido por fora)
     recentes: deque = field(default_factory=lambda: deque(maxlen=40))  # (tempo, texto) para o painel
+    m1_externa: bool = False
 
     def __post_init__(self) -> None:
         self.rng = random.Random(self.seed)
         params = CENARIOS[self.cenario]
         self.maquinas = [Maquina(e, NOMES[e], params[e], endereco_modbus=e) for e in ENDERECOS]
+        self.indices_simulados = range(int(self.m1_externa), len(self.maquinas))
         # filas[i] = peças esperando na entrada da máquina i (a primeira tem matéria-prima infinita)
         self.filas = [0] * len(self.maquinas)
+        self.pecas_pendentes_m1 = 0  # lote externo à espera de espaço na fila da M2
         self.saida_linha = 0  # peças boas que saíram da última máquina
 
     # --- sinais que o CLP de cada máquina enxerga ------------------------------------
@@ -146,11 +149,15 @@ class Linha:
     # --- passo da simulação ---------------------------------------------------------
 
     def passo(self, dt: float = DT) -> None:
-        for m in self.maquinas:
-            self._eventos(m, dt)
-        for i in reversed(range(len(self.maquinas))):  # de trás para frente: libera espaço antes
+        for i in self.indices_simulados:
+            self._eventos(self.maquinas[i], dt)
+        for i in reversed(self.indices_simulados):  # de trás para frente: libera espaço antes
             self._produzir_e_entregar(i, dt)
-        for i in range(len(self.maquinas)):
+        if self.pecas_pendentes_m1:
+            transferidas = min(self.pecas_pendentes_m1, self.capacidade_fila - self.filas[1])
+            self.filas[1] += transferidas
+            self.pecas_pendentes_m1 -= transferidas
+        for i in self.indices_simulados:
             self._iniciar_ciclo(i)
         self.tempo += dt
 

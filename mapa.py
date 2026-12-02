@@ -46,6 +46,7 @@ CODIGOS_FALHA = {
 # Padrão de desenvolvimento: quadros RTU sobre TCP local (sem driver de porta virtual).
 # Com com0com ou hardware real, basta trocar por "COM5", "/dev/ttyUSB0" etc.
 PORTA_PADRAO = "socket://127.0.0.1:5020"
+PORTA_M1_WOKWI = "rfc2217://127.0.0.1:4000"
 BAUDRATE = 19200
 PARIDADE = "N"
 BITS_DADOS = 8

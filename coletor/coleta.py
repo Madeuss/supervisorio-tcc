@@ -47,23 +47,28 @@ class _Maquina:
 
 class Coletor:
     def __init__(self, leitor, banco: Banco, enderecos=mapa.ENDERECOS,
-                 falhas_para_sem_com: int = 3, lacuna_max: float = 5.0):
+                 falhas_para_sem_com: int = 3, lacuna_max: float = 5.0, *,
+                 leitores_por_endereco=None):
         """
         falhas_para_sem_com: leituras seguidas sem resposta até declarar "sem comunicação".
             Uma resposta perdida num RS485 é normal (ruído); três seguidas é cabo/escravo fora.
         lacuna_max: acima disso (s) entre varreduras, não emenda o intervalo de estado.
+        leitores_por_endereco: portas alternativas para endereços fora do barramento principal.
         """
-        self.leitor, self.banco = leitor, banco
+        self.banco = banco
         self.enderecos = tuple(enderecos)
+        alternativas = leitores_por_endereco or {}
+        self._leitores_por_endereco = {e: alternativas.get(e, leitor) for e in self.enderecos}
         self.falhas_para_sem_com = falhas_para_sem_com
         self.lacuna_max = lacuna_max
         self._m = {e: _Maquina() for e in self.enderecos}
 
     def varrer(self, ts: float) -> list[Transicao]:
         transicoes = []
-        self.leitor.iniciar_varredura()
-        for e in self.enderecos:
-            t = self._processar(ler_maquina(self.leitor, e), ts)
+        for leitor in dict.fromkeys(self._leitores_por_endereco.values()):
+            leitor.iniciar_varredura()
+        for e, leitor in self._leitores_por_endereco.items():
+            t = self._processar(ler_maquina(leitor, e), ts)
             if t:
                 transicoes.append(t)
         self.banco.commit()

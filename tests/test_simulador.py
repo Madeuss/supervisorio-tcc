@@ -8,7 +8,7 @@ import unittest
 
 import mapa
 from coletor.estados import Estado, derivar_estado
-from simulador.escravos import atualizar_registradores, entradas_discretas, registradores_entrada
+from simulador.escravos import atualizar_registradores, entradas_discretas, quem_responde, registradores_entrada
 from simulador.modelo import DT, SEM_EVENTOS, Fase, Linha, _estado_aproximado
 
 
@@ -55,6 +55,26 @@ class TestModelo(unittest.TestCase):
         for _ in range(20000):
             linha.passo()
             self.assertTrue(all(0 <= f <= 3 for f in linha.filas))
+
+    def test_m1_externa_alimenta_m2_sem_perder_pecas_quando_fila_enche(self):
+        linha = Linha(capacidade_fila=2, eventos=SEM_EVENTOS, seed=1, m1_externa=True)
+        m1, m2 = linha.maquinas[:2]
+        self.assertIsNone(quem_responde(linha, 1))
+        linha.passo()
+        self.assertIs(m2.fase, Fase.AGUARDANDO)
+
+        linha.pecas_pendentes_m1 = 7
+        linha.passo()
+        self.assertIs(m2.fase, Fase.PRODUZINDO)
+        self.assertEqual(linha.pecas_pendentes_m1, 5)
+        for _ in range(2000):
+            linha.passo()
+            self.assertLessEqual(linha.filas[1], linha.capacidade_fila)
+
+        self.assertEqual(m1.contador, 0)
+        self.assertEqual(m2.contador, 7)
+        self.assertIs(m2.fase, Fase.AGUARDANDO)
+        self.assertEqual((linha.filas[1], linha.pecas_pendentes_m1), (0, 0))
 
 
 class TestCamadaModbus(unittest.TestCase):
